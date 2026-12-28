@@ -1,0 +1,13 @@
+/* Phone app styles: the desktop's design tokens + Tailwind, scanning all of src/
+   (the mobile build's Vite root is mobile/, so Tailwind wouldn't find src/ on its own). */
+@import "../index.css";
+@source "../";
+
+/* Phone app: full-height, safe areas (notch / home indicator), no rubber-band on the shell. */
+html, body, #root { height: 100%; }
+body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.mobile-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* Toasts drop in from the top on phones, clear of bottom sheets and their buttons. */
+.mobile-toasts > div { top: calc(env(safe-area-inset-top) + 3.5rem); bottom: auto; left: 0.75rem; right: 0.75rem; width: auto; }

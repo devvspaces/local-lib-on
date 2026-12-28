@@ -1,0 +1,138 @@
+{
+  "device_id": "phone01",
+  "device_name": "iPhone",
+  "exported_at": "2999-06-01T12:00:00.000Z",
+  "books": [
+    {
+      "uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
+      "title": "Shared Book",
+      "subtitle": null,
+      "authors": "[\"Ada Lovelace\"]",
+      "year": 2020,
+      "language": null,
+      "publisher": null,
+      "isbn": null,
+      "doi": null,
+      "series": null,
+      "series_index": null,
+      "description": null,
+      "edition": null,
+      "place": null,
+      "num_pages": null,
+      "item_type": "book",
+      "short_title": null,
+      "metadata_source": null,
+      "rating": null,
+      "status": "unread",
+      "favorite": 0,
+      "added_at": "2026-12-28T15:22:09.837Z",
+      "updated_at": "2026-12-28T15:22:09.838Z",
+      "files": "[{\"hash\":\"hash-epub-1\",\"format\":\"epub\",\"name\":\"shared.epub\",\"size\":1234}]",
+      "tags": "[]",
+      "collections": "[\"30afca084262a4bf9f621a2f6de992cf\"]"
+    }
+  ],
+  "collections": [
+    {
+      "uid": "30afca084262a4bf9f621a2f6de992cf",
+      "name": "Reading list",
+      "sort": 0,
+      "parent_uid": null,
+      "updated_at": "2026-12-28T15:22:09.838Z"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "ann-1",
+      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
+      "kind": "highlight",
+      "color": "#ffd400",
+      "anchor": "{\"cfi\":\"epubcfi(/6/4!/4/2,/1:0,/1:10)\"}",
+      "page_label": null,
+      "text": "t",
+      "comment": "edited on phone",
+      "tags": "[]",
+      "style": null,
+      "created_at": "2026-12-28T15:22:09.838Z",
+      "updated_at": "2999-06-01T12:00:00.000Z"
+    },
+    {
+      "id": "ann-phone",
+      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
+      "kind": "highlight",
+      "color": "#5fb236",
+      "anchor": "{\"cfi\":\"epubcfi(/6/12!/4/2,/1:0,/1:5)\"}",
+      "page_label": null,
+      "text": "phone",
+      "comment": null,
+      "tags": "[]",
+      "style": null,
+      "created_at": "2999-06-01T12:00:00.000Z",
+      "updated_at": "2999-06-01T12:00:00.000Z"
+    }
+  ],
+  "bookmarks": [],
+  "notes": [
+    {
+      "id": "note-1",
+      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
+      "title": "Thoughts",
+      "body": "desktop body",
+      "created_at": "2026-12-28T15:22:09.839Z",
+      "updated_at": "2026-12-28T15:22:09.839Z"
+    }
+  ],
+  "progress": [
+    {
+      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
+      "locator": "{\"cfi\":\"epubcfi(/6/12)\"}",
+      "percent": 0.77,
+      "settings": null,
+      "updated_at": "2999-06-01T12:00:00.000Z"
+    }
+  ],
+  "cards": [
+    {
+      "id": "card-1",
+      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
+      "annotation_id": "ann-1",
+      "front": "Who wrote it?",
+      "back": "Ada",
+      "fsrs": "{}",
+      "due": "2026-01-01T00:00:00.000Z",
+      "is_new": 0,
+      "suspended": 0,
+      "kind": "basic",
+      "media": null,
+      "created_at": "2026-12-28T15:22:09.841Z",
+      "updated_at": "2999-06-01T12:00:00.000Z"
+    }
+  ],
+  "reviews": [
+    {
+      "card_id": "card-1",
+      "rating": 3,
+      "reviewed_at": "2026-11-30T09:00:00.000Z",
+      "seconds": 7
+    },
+    {
+      "card_id": "card-1",
+      "rating": 4,
+      "reviewed_at": "2999-06-01T12:00:00.000Z",
+      "seconds": 3
+    }
+  ],
+  "tombstones": [
+    {
+      "tbl": "annotations",
+      "key": "ann-gone",
+      "deleted_at": "2026-12-28T15:22:09.841Z"
+    },
+    {
+      "tbl": "bookmarks",
+      "key": "bm-1",
+      "deleted_at": "2999-06-01T12:00:00.000Z"
+    }
+  ],
+  "plans": []
+}

@@ -151,6 +151,11 @@ export const FoliateReader = forwardRef<FoliateHandle, EngineProps>(function Fol
         view.addEventListener("load", (e: Event) => {
           const { doc, index } = (e as CustomEvent).detail as { doc: Document; index: number };
           doc.addEventListener("pointerup", () => setTimeout(() => onDocSelection(doc, index), 0));
+          // Touch screens: a long-press selection fires no pointerup, so follow selectionchange once the handles settle.
+          if (window.matchMedia?.("(pointer: coarse)").matches) {
+            let t: number | undefined;
+            doc.addEventListener("selectionchange", () => { window.clearTimeout(t); t = window.setTimeout(() => onDocSelection(doc, index), 450); });
+          }
           doc.addEventListener("keydown", (ev) => host.current?.dispatchEvent(new KeyboardEvent("keydown", ev)));
         });
 

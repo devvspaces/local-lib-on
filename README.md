@@ -53,6 +53,7 @@ Your books stay where they are on disk. Local Lib indexes them, extracts real me
 
 ### Sync & backup
 - **Sync across devices** through a cloud folder (iCloud Drive, Dropbox, Google Drive, OneDrive), direct Dropbox/OneDrive/Google Drive sign-in ([setup](docs/cloud-setup.md)) or WebDAV. Optional end-to-end encryption (Argon2id + XChaCha20-Poly1305). It covers notes, highlights, progress, collections, tags, flashcards and reviews, and optionally the book files themselves (stored once by content hash).
+- **On your phone:** a free Home Screen web app (no App Store) joins Dropbox sync. Read, highlight, carry on where you left off, and review cards ([setup](docs/mobile.md)).
 - **Conflicts:** last-writer-wins per item, with deletions propagated. If a note is edited on two devices, both versions are kept.
 - **Backups:** daily or on-demand zipped snapshots with pruning, plus one-click restore. The previous database is kept on restore.
 
@@ -86,6 +87,7 @@ bun install          # also copies pdf.js + tesseract assets into public/
 bun tauri dev        # run the app
 bun run build        # typecheck + production frontend build
 bunx vitest run      # frontend unit tests
+bun run dev:mobile   # phone web app (see docs/mobile.md)
 cd src-tauri && cargo test --lib                    # backend unit tests
 cd src-tauri && cargo test live_ -- --ignored --nocapture   # live provider checks (network)
 ```
@@ -107,6 +109,7 @@ cd src-tauri && cargo test live_ -- --ignored --nocapture   # live provider chec
   - `views/`: library, discover, sync, downloads, search, notebook, stats, settings
   - `reader/`: `pdf/` (pdf.js engine, layout analysis), `foliate/`, panels, panes, tts
   - `lib/`: api, enrichment, citations, export, indexer, assistant
+  - `mobile/`: the phone web app: IndexedDB-backed `api`, Dropbox client, and ports of the sync merge and encryption
 
 ## License
 GPL-3.0-or-later (see `LICENSE`). DjVu support bundles DjVu.js (GPL-2.0-or-later, `public/djvu/LICENSE.md`).

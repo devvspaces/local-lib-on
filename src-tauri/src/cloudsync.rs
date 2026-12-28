@@ -560,6 +560,66 @@ mod tests {
         });
     }
 
+    /// Writes the interop fixtures the phone web app's tests read (src/mobile/sync/__fixtures__/):
+    /// a real desktop `state.json`, a `crypto.json` for a known passphrase, and that state sealed with it.
+    /// Regenerate after changing the sync format:  cargo test export_mobile_fixtures -- --ignored
+    #[test]
+    #[ignore]
+    fn export_mobile_fixtures() {
+        let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/mobile/sync/__fixtures__");
+        std::fs::create_dir_all(&out).unwrap();
+        let db = Db::open_in_memory().unwrap();
+        let st = db.with(|c| {
+            let id = store::insert_book(c, "Shared Book", &["Ada Lovelace".into()], Some(2020))?;
+            c.execute("INSERT INTO files (book_id, path, format, size, hash) VALUES (?, '/lib/shared.epub', 'epub', 1234, 'hash-epub-1')", [id])?;
+            let col = store::create_collection(c, "Reading list", None)?;
+            store::set_book_collection(c, &[id], col, true)?;
+            reading::upsert_annotation(c, &Annotation { anchor: serde_json::json!({"cfi": "epubcfi(/6/4!/4/2,/1:0,/1:10)"}), ..ann(id, "ann-1", "from desktop") })?;
+            reading::upsert_bookmark(c, &reading::Bookmark { id: "bm-1".into(), book_id: id, locator: serde_json::json!({"cfi": "epubcfi(/6/8)"}), label: Some("Chapter 2".into()), created_at: String::new() })?;
+            reading::upsert_note(c, &Note { id: "note-1".into(), book_id: Some(id), title: "Thoughts".into(), body: "desktop body".into(), created_at: String::new(), updated_at: String::new() })?;
+            reading::save_progress(c, &reading::Progress { book_id: id, locator: Some(serde_json::json!({"cfi": "epubcfi(/6/10)"})), percent: 0.42, settings: None, updated_at: Some("2026-12-01T10:00:00.000Z".into()) })?;
+            c.execute("INSERT INTO cards (id, book_id, annotation_id, front, back, fsrs, due, is_new) VALUES ('card-1', ?, 'ann-1', 'Who wrote it?', 'Ada', '{}', '2026-01-01T00:00:00.000Z', 0)", [id])?;
+            c.execute("INSERT INTO reviews (card_id, rating, reviewed_at, seconds) VALUES ('card-1', 3, '2026-11-30T09:00:00.000Z', 7)", [])?;
+            // A deleted annotation leaves a tombstone.
+            reading::upsert_annotation(c, &ann(id, "ann-gone", "deleted"))?;
+            reading::delete_annotation(c, "ann-gone")?;
+            export(c, "Test Mac")
+        }).unwrap();
+        let json = serde_json::to_vec_pretty(&st).unwrap();
+        std::fs::write(out.join("desktop-state.json"), &json).unwrap();
+        let (h, key) = crate::crypto::new_header("correct horse battery staple").unwrap();
+        std::fs::write(out.join("crypto.json"), serde_json::to_vec_pretty(&h).unwrap()).unwrap();
+        std::fs::write(out.join("desktop-state.sealed"), crate::crypto::seal(&key, &json)).unwrap();
+        std::fs::write(out.join("key.hex"), crate::crypto::key_to_hex(&key)).unwrap();
+    }
+
+    /// The phone writes its own state.json (src/mobile/sync/merge.ts → exportState); the desktop must merge it.
+    #[test]
+    fn merges_phone_state_fixture() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/mobile/sync/__fixtures__/phone-state.json");
+        let Ok(raw) = std::fs::read(&path) else { return };
+        let phone: State = serde_json::from_slice(&raw).expect("phone state parses as desktop State");
+        let db = Db::open_in_memory().unwrap();
+        db.with(|c| {
+            let desktop: State = serde_json::from_slice(&std::fs::read(path.with_file_name("desktop-state.json")).unwrap()).unwrap();
+            let mut r = SyncReport::default();
+            merge(c, &desktop, None, &mut r)?;
+            merge(c, &phone, None, &mut r)?;
+            let a = reading::list_annotations(c, None)?;
+            assert!(a.iter().any(|x| x.id == "ann-1" && x.comment.as_deref() == Some("edited on phone")), "phone edit wins (newer)");
+            assert!(a.iter().any(|x| x.id == "ann-phone"), "annotation made on the phone arrives");
+            let bid: i64 = c.query_row("SELECT id FROM books", [], |x| x.get(0))?;
+            let p = reading::get_progress(c, bid)?;
+            assert!((p.percent - 0.77).abs() < 1e-9, "phone progress wins");
+            assert_eq!(p.locator, Some(serde_json::json!({"cfi": "epubcfi(/6/12)"})));
+            let reviews: i64 = c.query_row("SELECT count(*) FROM reviews WHERE card_id = 'card-1'", [], |x| x.get(0))?;
+            assert_eq!(reviews, 2, "phone review added to the desktop's");
+            let bm: i64 = c.query_row("SELECT count(*) FROM bookmarks", [], |x| x.get(0))?;
+            assert_eq!(bm, 0, "bookmark deleted on the phone");
+            Ok(())
+        }).unwrap();
+    }
+
     #[test]
     fn concurrent_note_edits_keep_both() {
         let a = Db::open_in_memory().unwrap();

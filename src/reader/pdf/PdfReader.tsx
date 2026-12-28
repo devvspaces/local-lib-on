@@ -337,7 +337,15 @@ export const PdfReader = forwardRef<PdfEngineHandle, EngineProps & { selectedAnn
     };
     const el = scrollRef.current;
     el?.addEventListener("mouseup", up);
-    return () => el?.removeEventListener("mouseup", up);
+    // Touch screens: a long-press selection fires no mouseup, so follow selectionchange once the handles settle.
+    let t: number | undefined;
+    const touchSel = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => { const n = window.getSelection()?.anchorNode; if (!n || el?.contains(n)) up(); }, 450);
+    };
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches;
+    if (coarse) document.addEventListener("selectionchange", touchSel);
+    return () => { el?.removeEventListener("mouseup", up); if (coarse) document.removeEventListener("selectionchange", touchSel); window.clearTimeout(t); };
   }, [selectionToAnchor, tool, labels, props.onCreateAnnotation, props.onSelection]);
 
   // ── Imperative API ──

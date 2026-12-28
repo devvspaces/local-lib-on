@@ -9,7 +9,7 @@ export { pdfjs };
 export type { PDFDocumentProxy, PDFPageProxy, TextItem };
 
 export async function loadPdf(url: string): Promise<PDFDocumentProxy> {
-  const base = new URL("/", window.location.href).href;
+  const base = new URL(import.meta.env.BASE_URL, window.location.href).href;
   return pdfjs.getDocument({
     url,
     cMapUrl: `${base}pdfjs/cmaps/`,
