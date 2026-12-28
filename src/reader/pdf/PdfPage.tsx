@@ -108,7 +108,7 @@ function PdfPageImpl(p: Props) {
           fdiv.style.setProperty("--scale-factor", String(p.scale));
           fdiv.style.setProperty("--total-scale-factor", String(p.scale));
           const layer = new pdfjs.AnnotationLayer({ div: fdiv, accessibilityManager: null, annotationCanvasMap: null, annotationEditorUIManager: null, page, viewport: viewport.clone({ dontFlip: true }), structTreeLayer: null, commentManager: null, linkService: STUB_LINKS, annotationStorage: p.doc.annotationStorage });
-          await layer.render({ annotations: widgets, viewport: viewport.clone({ dontFlip: true }), div: fdiv, page, linkService: STUB_LINKS as never, annotationStorage: p.doc.annotationStorage, renderForms: true, imageResourcesPath: "/pdfjs/images/" } as Parameters<typeof layer.render>[0]).catch((e) => console.warn("[forms]", e));
+          await layer.render({ annotations: widgets, viewport: viewport.clone({ dontFlip: true }), div: fdiv, page, linkService: STUB_LINKS as never, annotationStorage: p.doc.annotationStorage, renderForms: true, imageResourcesPath: `${import.meta.env.BASE_URL}pdfjs/images/` } as Parameters<typeof layer.render>[0]).catch((e) => console.warn("[forms]", e));
         }
       }
       setLinks(

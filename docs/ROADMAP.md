@@ -25,6 +25,6 @@ What's shipped is in the README. Below is what's next, each with a short design 
 - **Audiobook:** per-chapter voices (dialogue), pronunciation dictionary, and DjVu/scan support via OCR text.
 
 ## Platforms
-- **Mobile** (Tauri 2 mobile: iOS/iPadOS and Android), sharing the Rust core and SQLite, with folder or WebDAV sync as the bridge.
+- **Native mobile** (Tauri 2 mobile: iOS/iPadOS and Android), sharing the Rust core and SQLite. The free phone web app ([docs/mobile.md](mobile.md)) covers reading, highlights, progress and review over Dropbox today. Next for it: OneDrive / Google Drive / WebDAV targets, uploading books from the phone, and notebook editing.
 - **Apple notarization:** add Developer ID secrets so macOS builds open without `xattr` (the release workflow already supports it; see docs/RELEASING.md). Windows code signing (Azure Trusted Signing) and Linux ARM64 builds.
 - **Zotero import:** one-way import of `zotero.sqlite` (declined for now; revisit later).

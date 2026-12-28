@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "kdf": "argon2id",
+  "salt": "xguZ1mje3JljdLsB+HxZ1g==",
+  "m_kib": 65536,
+  "t": 3,
+  "p": 1,
+  "check": "TExFMZxe+No0XcaRwYAam8AFklxYAqAxxE4M2+zHMdZmYSCoY+iNJqKSlPd0u3o+Mzrm2F4so7oRKXP6yYQpuHJZLgZqnw=="
+}

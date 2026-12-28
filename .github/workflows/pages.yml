@@ -1,0 +1,56 @@
+name: Phone app (GitHub Pages)
+
+# Builds the phone web app (vite.mobile.config.ts) and publishes it to
+# https://<owner>.github.io/<repo>/. One-time: repo Settings → Pages → Source: GitHub Actions.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "mobile/**"
+      - "public/**"
+      - "vite.mobile.config.ts"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: "!endsWith(github.event.head_commit.message, '--release')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Sync tests
+        run: bunx vitest run src/mobile
+      - name: Build
+        run: bun run build:mobile
+        env:
+          MOBILE_BASE: /${{ github.event.repository.name }}/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-mobile
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

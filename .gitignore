@@ -105,3 +105,7 @@ Thumbs.db
 src-tauri/gen/
 public/pdfjs/
 public/tesseract/
+
+# Phone web app build
+dist-mobile/
+dev-dist/
