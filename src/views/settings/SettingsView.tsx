@@ -13,6 +13,12 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { useApp } from "@/store/app";
 import { bibliography } from "@/views/export/exporters";
 import { askConfirm, askForm } from "@/components/ui/prompt";
+import { guide } from "@/lib/links";
+
+const openLink = (url: string) => import("@tauri-apps/plugin-opener").then((o) => o.openUrl(url));
+const GuideLink = ({ page, children }: { page: string; children: React.ReactNode }) => (
+  <button type="button" onClick={() => openLink(guide(page))} className="text-primary hover:underline cursor-pointer">{children}</button>
+);
 
 const fmtTime = (s: number) => (s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
@@ -239,7 +245,11 @@ function AboutSection() {
           <input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoUpdate(e.target.checked); }} />
           Check for updates automatically (once a day, from GitHub Releases)
         </label>
-        <button onClick={() => import("@tauri-apps/plugin-opener").then((o) => o.openUrl("https://github.com/devvspaces/local-lib-on/releases"))} className="text-xs text-primary hover:underline cursor-pointer">Release notes</button>
+        <div className="flex gap-3 text-xs">
+          <GuideLink page="">User guide</GuideLink>
+          <GuideLink page="changelog">What's new</GuideLink>
+          <button onClick={() => openLink("https://github.com/devvspaces/local-lib-on/releases")} className="text-primary hover:underline cursor-pointer">Release notes</button>
+        </div>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">Local Lib keeps everything on this device: the library database, notes and annotations live in the app data folder; your book files are never modified.</p>
     </section>
@@ -475,7 +485,7 @@ function ConnectorSection() {
     <section>
       <h2 className="text-base font-semibold">Browser connector &amp; citing</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Save papers and books from your browser in one click. Install the extension from the <code>extension/</code> folder (see its README), then paste this token into it once.
+        Save papers and books from your browser in one click. <GuideLink page="research/browser-extension">Install the extension</GuideLink>, then paste this token into it once.
       </p>
       <div className="mt-3 space-y-3 rounded-lg border bg-card p-3 text-[13px]">
         <label className="flex items-center gap-2"><input type="checkbox" checked={c.enabled} onChange={(e) => save({ ...c, enabled: e.target.checked })} /> Enable connector on 127.0.0.1:{c.port}</label>
@@ -690,6 +700,8 @@ const CLOUD_HELP: Record<CloudName, string> = {
   gdrive: "Create an OAuth client of type “Desktop app” in Google Cloud Console (enable the Drive API) and paste its client ID and secret.",
 };
 
+const CLOUD_GUIDE: Record<CloudName, string> = { dropbox: "sync/dropbox", onedrive: "sync/onedrive", gdrive: "sync/google-drive" };
+
 function CloudAccount({ target, onChange }: { target: Extract<Target, { kind: "cloud" }>; onChange: (t: Target) => void }) {
   const [signed, setSigned] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -697,7 +709,7 @@ function CloudAccount({ target, onChange }: { target: Extract<Target, { kind: "c
   const field = "h-8 rounded-md border bg-background px-2 text-[13px]";
   return (
     <div className="space-y-2 rounded-md border p-2">
-      <p className="text-xs text-muted-foreground">{CLOUD_HELP[target.cloud]} Full steps are in <code>docs/cloud-setup.md</code>. Files go into a private “Local Lib” app folder.</p>
+      <p className="text-xs text-muted-foreground">{CLOUD_HELP[target.cloud]} <GuideLink page={CLOUD_GUIDE[target.cloud]}>Step-by-step setup guide</GuideLink>. Files go into a private “Local Lib” app folder.</p>
       <div className="grid grid-cols-[96px_1fr] items-center gap-2">
         <span className="text-muted-foreground">Client ID</span>
         <input defaultValue={target.client_id} key={target.cloud} onBlur={(e) => onChange({ ...target, client_id: e.target.value.trim() })} className={field} />

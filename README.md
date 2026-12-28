@@ -4,6 +4,8 @@ A fast, local-first desktop library and professional reader for PDFs and ebooks.
 
 Your books stay where they are on disk. Local Lib indexes them, extracts real metadata and covers, remembers where you stopped, and gives you a reader you can do real study and research in.
 
+**[User guide](https://devvspaces.github.io/local-lib-on/docs/)** · **[Download](https://github.com/devvspaces/local-lib-on/releases/latest)** · **[Phone app](https://devvspaces.github.io/local-lib-on/)**
+
 ## Features
 
 ### Library (Zotero-style organizing)
@@ -52,8 +54,8 @@ Your books stay where they are on disk. Local Lib indexes them, extracts real me
 - **Downloads:** a queue with resume, pause and retry. Finished books are auto-imported with the provider's metadata and cover.
 
 ### Sync & backup
-- **Sync across devices** through a cloud folder (iCloud Drive, Dropbox, Google Drive, OneDrive), direct Dropbox/OneDrive/Google Drive sign-in ([setup](docs/cloud-setup.md)) or WebDAV. Optional end-to-end encryption (Argon2id + XChaCha20-Poly1305). It covers notes, highlights, progress, collections, tags, flashcards and reviews, and optionally the book files themselves (stored once by content hash).
-- **On your phone:** a free Home Screen web app (no App Store) joins Dropbox sync. Read, highlight, carry on where you left off, and review cards ([setup](docs/mobile.md)).
+- **Sync across devices** through a cloud folder (iCloud Drive, Dropbox, Google Drive, OneDrive), direct Dropbox/OneDrive/Google Drive sign-in ([setup](https://devvspaces.github.io/local-lib-on/docs/sync/)) or WebDAV. Optional end-to-end encryption (Argon2id + XChaCha20-Poly1305). It covers notes, highlights, progress, collections, tags, flashcards and reviews, and optionally the book files themselves (stored once by content hash).
+- **On your phone:** a free Home Screen web app (no App Store) joins Dropbox sync. Read, highlight, carry on where you left off, and review cards ([setup](https://devvspaces.github.io/local-lib-on/docs/start/phone)).
 - **Conflicts:** last-writer-wins per item, with deletions propagated. If a note is edited on two devices, both versions are kept.
 - **Backups:** daily or on-demand zipped snapshots with pruning, plus one-click restore. The previous database is kept on restore.
 
@@ -80,6 +82,8 @@ xattr -cr "/Applications/Local Lib.app"
 
 On Windows and Linux, audiobook export needs `ffmpeg` (`winget install ffmpeg`, or your package manager).
 
+Step-by-step instructions for every platform, sync setup and the phone app are in the **[user guide](https://devvspaces.github.io/local-lib-on/docs/)**.
+
 ## Development
 
 ```bash
@@ -88,6 +92,8 @@ bun tauri dev        # run the app
 bun run build        # typecheck + production frontend build
 bunx vitest run      # frontend unit tests
 bun run dev:mobile   # phone web app (see docs/mobile.md)
+bun run docs:dev     # user guide (site/, VitePress)
+bun run screenshots:phone   # regenerate the guide's phone screenshots
 cd src-tauri && cargo test --lib                    # backend unit tests
 cd src-tauri && cargo test live_ -- --ignored --nocapture   # live provider checks (network)
 ```
@@ -110,6 +116,7 @@ cd src-tauri && cargo test live_ -- --ignored --nocapture   # live provider chec
   - `reader/`: `pdf/` (pdf.js engine, layout analysis), `foliate/`, panels, panes, tts
   - `lib/`: api, enrichment, citations, export, indexer, assistant
   - `mobile/`: the phone web app: IndexedDB-backed `api`, Dropbox client, and ports of the sync merge and encryption
+- **`site/`**: the user guide (VitePress), published at `/docs/` next to the phone app
 
 ## License
 GPL-3.0-or-later (see `LICENSE`). DjVu support bundles DjVu.js (GPL-2.0-or-later, `public/djvu/LICENSE.md`).

@@ -61,9 +61,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,mjs,css,html,png,svg,woff2,wasm,bcmap,pfb,ttf}"],
-        globIgnores: ["**/tesseract/**", "**/djvu/**"],
+        globIgnores: ["**/tesseract/**", "**/djvu/**", "docs/**"],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         navigateFallback: "index.html",
+        // The user guide is served from <base>docs/ by the same Pages deploy: let it load as itself.
+        navigateFallbackDenylist: [/\/docs(\/|$)/],
       },
     }),
     dropDesktopAssets(),
