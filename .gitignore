@@ -109,3 +109,5 @@ public/tesseract/
 # Phone web app build
 dist-mobile/
 dev-dist/
+dist-docs/
+site/.vitepress/cache/

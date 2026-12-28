@@ -4,6 +4,12 @@ import { askConfirm } from "@/components/ui/prompt";
 import { beginSignIn, redirectUri } from "../sync/dropbox";
 import { getConfig, setConfig, setPassphrase, syncNow, tokenStore, useSync, type MobileConfig } from "../sync/run";
 import { files, kv, resetAll, useDataVersion } from "../store/db";
+import { guide } from "@/lib/links";
+
+// Opens in the browser, so the installed app keeps its place.
+const GuideLink = ({ page, children }: { page: string; children: React.ReactNode }) => (
+  <a href={guide(page)} target="_blank" rel="noopener" className="text-primary underline-offset-2 hover:underline">{children}</a>
+);
 
 export function SettingsScreen() {
   const v = useDataVersion((s) => s.v);
@@ -32,7 +38,7 @@ export function SettingsScreen() {
       <header className="safe-top shrink-0 border-b bg-sidebar px-4 pb-2"><h1 className="pt-3 text-lg font-semibold">Settings</h1></header>
       <div className="mobile-scroll min-h-0 flex-1 space-y-6 p-4">
         <Section title="Dropbox">
-          <p className="text-xs text-muted-foreground">Use the same Dropbox app key as Local Lib on your Mac (Settings → Sync & backup → Dropbox). In the Dropbox app console, add this redirect URI under OAuth 2:</p>
+          <p className="text-xs text-muted-foreground">Use the same Dropbox app key as Local Lib on your Mac (Settings → Sync & backup → Dropbox). In the Dropbox app console, add this redirect URI under OAuth 2. <GuideLink page="sync/dropbox">How to set this up</GuideLink></p>
           <code className="block select-all break-all rounded bg-secondary px-2 py-1.5 text-xs">{redirectUri()}</code>
           <label className="block text-sm">App key
             <input value={cfg.clientId} onChange={(e) => save({ ...cfg, clientId: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} className="mt-1 h-10 w-full rounded-md border bg-background px-2 text-[16px]" />
@@ -50,7 +56,7 @@ export function SettingsScreen() {
         </Section>
 
         <Section title="End-to-end encryption">
-          <p className="text-xs text-muted-foreground">If encryption is on in the Mac app, enter the same passphrase. Only the derived key is kept on this phone.</p>
+          <p className="text-xs text-muted-foreground">If encryption is on in the Mac app, enter the same passphrase. Only the derived key is kept on this phone. <GuideLink page="sync/encryption">About encryption</GuideLink></p>
           {hasKey ? (
             <div className="flex items-center gap-2">
               <span className="flex-1 text-sm">Passphrase saved</span>
@@ -78,6 +84,10 @@ export function SettingsScreen() {
             <button onClick={async () => { for (const k of await files.keys()) await files.del(k); setOfflineCount(0); toast("Downloaded books removed", "They download again when you open them."); }} className="flex-1 rounded-md border py-2 text-sm">Remove downloads</button>
             <button onClick={async () => { if (!(await askConfirm({ title: "Reset this phone?", description: "Removes the library, downloaded books and Dropbox sign-in from this phone. Nothing in Dropbox is deleted.", okLabel: "Reset", destructive: true }))) return; await resetAll(); localStorage.clear(); location.reload(); }} className="flex-1 rounded-md border border-destructive/40 py-2 text-sm text-destructive">Reset phone</button>
           </div>
+        </Section>
+
+        <Section title="Help">
+          <p className="text-xs text-muted-foreground">Setup steps, features and fixes for common problems are in the <GuideLink page="">user guide</GuideLink>. <GuideLink page="phone/using">Using the phone app</GuideLink> · <GuideLink page="help/troubleshooting">Troubleshooting</GuideLink></p>
         </Section>
 
         <Section title="Install">

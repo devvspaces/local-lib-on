@@ -1,7 +1,8 @@
-name: Phone app (GitHub Pages)
+name: Phone app & user guide (GitHub Pages)
 
-# Builds the phone web app (vite.mobile.config.ts) and publishes it to
-# https://<owner>.github.io/<repo>/. One-time: repo Settings → Pages → Source: GitHub Actions.
+# Builds the phone web app (vite.mobile.config.ts) and the user guide (site/, VitePress) and publishes
+# them together: the app at https://<owner>.github.io/<repo>/ and the guide at …/<repo>/docs/.
+# One-time: repo Settings → Pages → Source: GitHub Actions.
 
 on:
   push:
@@ -11,6 +12,8 @@ on:
       - "mobile/**"
       - "public/**"
       - "vite.mobile.config.ts"
+      - "site/**"
+      - "changelogs/**"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/pages.yml"
@@ -41,6 +44,10 @@ jobs:
         run: bun run build:mobile
         env:
           MOBILE_BASE: /${{ github.event.repository.name }}/
+      - name: Build user guide
+        run: bun run docs:build && cp -R dist-docs dist-mobile/docs
+        env:
+          DOCS_BASE: /${{ github.event.repository.name }}/docs/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist-mobile
