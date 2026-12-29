@@ -2,22 +2,93 @@
 // Book files are fetched on demand (downloadBook), never uploaded from the phone.
 import { create } from "zustand";
 import { data, files, kv, media, persist, touch } from "../store/db";
-import { Dropbox, type TokenStore, type Tokens } from "./dropbox";
+import { Dropbox } from "./dropbox";
+import { OneDrive } from "./onedrive";
+import { WebDav, type WebdavConfig } from "./webdav";
+import { SignInExpired, type OAuthProvider, type TokenStore, type Tokens } from "./oauth";
+import { PROVIDER_NAMES, type ProviderKind, type Remote } from "./remote";
 import { isSealed, open, seal, unlock, type CryptoHeader, type Key } from "./crypto";
 import { exportState, merge } from "./merge";
 import { now, parseJson, type State, type SyncReport } from "./types";
 
-export interface MobileConfig { clientId: string; deviceName: string }
+export interface MobileConfig {
+  provider: ProviderKind;
+  /** Dropbox app key (the name predates the other providers). */
+  clientId: string;
+  onedriveClientId: string;
+  webdav: WebdavConfig;
+  deviceName: string;
+}
 
-export const tokenStore: TokenStore = {
-  load: async () => (await kv.get<Tokens>("dropbox-tokens")) ?? null,
-  save: async (t) => { if (t) await kv.set("dropbox-tokens", t); else await kv.del("dropbox-tokens"); },
-};
+const tokenStores = {} as Record<OAuthProvider, TokenStore>;
+export function tokenStoreFor(p: OAuthProvider): TokenStore {
+  return (tokenStores[p] ??= {
+    load: async () => (await kv.get<Tokens>(`${p}-tokens`)) ?? null,
+    save: async (t) => { if (t) await kv.set(`${p}-tokens`, t); else await kv.del(`${p}-tokens`); },
+  });
+}
 
 export async function getConfig(): Promise<MobileConfig> {
-  return { clientId: "", deviceName: defaultDeviceName(), ...((await kv.get<MobileConfig>("config")) ?? {}) };
+  const saved = (await kv.get<Partial<MobileConfig>>("config")) ?? {};
+  return {
+    provider: "dropbox", clientId: "", onedriveClientId: "", deviceName: defaultDeviceName(),
+    ...saved,
+    webdav: { url: "", username: "", password: "", ...saved.webdav },
+  };
 }
 export const setConfig = (c: MobileConfig) => kv.set("config", c);
+
+/** The provider's display name, for messages. */
+export const providerName = (c: MobileConfig) => PROVIDER_NAMES[c.provider];
+
+/** Whether the chosen provider has what it needs to sync. */
+export async function isConnected(c?: MobileConfig): Promise<boolean> {
+  const cfg = c ?? (await getConfig());
+  if (cfg.provider === "webdav") return !!(cfg.webdav.url && cfg.webdav.username && (await kv.get<boolean>("webdav-connected")));
+  return !!(await tokenStoreFor(cfg.provider).load());
+}
+
+/** Sign out of the current provider (WebDAV: forget that it was connected; the details stay for next time). */
+export async function disconnect(c: MobileConfig) {
+  if (c.provider === "webdav") await kv.del("webdav-connected");
+  else await tokenStoreFor(c.provider).save(null);
+  useSync.setState({ error: null, needsPassphrase: false });
+}
+
+/**
+ * Switch to another provider. The other location has its own devices and encryption salt, so forget the
+ * per-device cursors (merging again is safe) and the derived key.
+ */
+export async function switchProvider(c: MobileConfig, provider: ProviderKind): Promise<MobileConfig> {
+  if (c.provider === provider) return c;
+  await disconnect(c);
+  await kv.del("cursors");
+  await kv.del("crypto-key");
+  await kv.del("last-sync");
+  const next = { ...c, provider };
+  await setConfig(next);
+  useSync.setState({ last: null, error: null, needsPassphrase: false });
+  return next;
+}
+
+function remoteFor(cfg: MobileConfig): Remote {
+  switch (cfg.provider) {
+    case "dropbox":
+      if (!cfg.clientId) throw new Error("Add your Dropbox app key in Settings first.");
+      return new Dropbox(cfg.clientId, tokenStoreFor("dropbox"));
+    case "onedrive":
+      if (!cfg.onedriveClientId) throw new Error("Add your OneDrive client ID in Settings first.");
+      return new OneDrive(cfg.onedriveClientId, tokenStoreFor("onedrive"));
+    case "webdav":
+      return new WebDav(cfg.webdav);
+  }
+}
+
+/** Check the WebDAV details, then remember that they work. */
+export async function connectWebdav(cfg: MobileConfig) {
+  await new WebDav(cfg.webdav).check();
+  await kv.set("webdav-connected", true);
+}
 
 function defaultDeviceName() {
   const ua = navigator.userAgent;
@@ -37,7 +108,7 @@ export class NeedsPassphrase extends Error { constructor() { super("This sync lo
 
 /** Sealing wrapper, like `storage::Store`. `sync/crypto.json` is always plaintext. */
 class Store {
-  constructor(public box: Dropbox, private key: Key | null) {}
+  constructor(public box: Remote, private key: Key | null) {}
   async get(rel: string) {
     const b = await this.box.get(rel);
     if (!b || rel === "sync/crypto.json") return b;
@@ -51,12 +122,11 @@ class Store {
 
 async function openStore(): Promise<Store> {
   const cfg = await getConfig();
-  if (!cfg.clientId) throw new Error("Add your Dropbox app key in Settings first.");
-  const box = new Dropbox(cfg.clientId, tokenStore);
+  const box = remoteFor(cfg);
   const header = await box.get("sync/crypto.json");
   const key = await loadKey();
   if (header && !key) throw new NeedsPassphrase();
-  if (!header && key) throw new Error("Encryption is off for this Dropbox folder, but a passphrase is saved here. Remove it in Settings.");
+  if (!header && key) throw new Error(`Encryption is off for this ${box.name} folder, but a passphrase is saved here. Remove it in Settings.`);
   return new Store(box, key);
 }
 
@@ -64,13 +134,13 @@ async function openStore(): Promise<Store> {
 export async function setPassphrase(passphrase: string | null) {
   if (!passphrase) { await kv.del("crypto-key"); return; }
   const cfg = await getConfig();
-  const raw = await new Dropbox(cfg.clientId, tokenStore).get("sync/crypto.json");
-  if (!raw) throw new Error("Encryption isn't turned on for this Dropbox folder (no sync/crypto.json). Turn it on in the desktop app first.");
+  const raw = await remoteFor(cfg).get("sync/crypto.json");
+  if (!raw) throw new Error(`Encryption isn't turned on for this ${providerName(cfg)} folder (no sync/crypto.json). Turn it on in the desktop app first.`);
   const key = await unlock(JSON.parse(new TextDecoder().decode(raw)) as CryptoHeader, passphrase);
   await kv.set("crypto-key", key);
 }
 
-export const useSync = create<{ running: boolean; last: SyncReport | null; error: string | null; needsPassphrase: boolean }>(() => ({ running: false, last: null, error: null, needsPassphrase: false }));
+export const useSync = create<{ running: boolean; last: SyncReport | null; error: string | null; needsPassphrase: boolean; needsSignIn: boolean }>(() => ({ running: false, last: null, error: null, needsPassphrase: false, needsSignIn: false }));
 
 let inflight: Promise<SyncReport | null> | null = null;
 
@@ -79,7 +149,7 @@ export function syncNow(): Promise<SyncReport | null> {
 }
 
 async function runSync(): Promise<SyncReport | null> {
-  if (!(await tokenStore.load())) return null;
+  if (!(await isConnected())) return null;
   useSync.setState({ running: true, error: null });
   const report: SyncReport = { pulled_devices: 0, applied: 0, deleted: 0, conflicts: 0, files_down: 0, at: now() };
   try {
@@ -117,11 +187,11 @@ async function runSync(): Promise<SyncReport | null> {
     const st = exportState(data, me, cfg.deviceName);
     await store.put(`sync/devices/${me}/state.json`, new TextEncoder().encode(JSON.stringify(st)));
     await kv.set("last-sync", report);
-    useSync.setState({ running: false, last: report, needsPassphrase: false });
+    useSync.setState({ running: false, last: report, needsPassphrase: false, needsSignIn: false });
     return report;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    useSync.setState({ running: false, error: msg, needsPassphrase: e instanceof NeedsPassphrase });
+    useSync.setState({ running: false, error: msg, needsPassphrase: e instanceof NeedsPassphrase, needsSignIn: e instanceof SignInExpired });
     report.error = msg;
     return report;
   }
@@ -146,7 +216,7 @@ export async function downloadBook(uid: string, onProgress?: (msg: string) => vo
   onProgress?.(`Downloading ${f.size ? `${(f.size / 1048576).toFixed(1)} MB` : "book"}…`);
   const store = await openStore();
   const bytes = await store.get(`sync/files/${f.hash}.${f.format}`);
-  if (!bytes) throw new Error("This book's file isn't in Dropbox yet. Run Sync on the Mac with “Also sync book files” on.");
+  if (!bytes) throw new Error(`This book's file isn't in ${store.box.name} yet. Run Sync on the Mac with “Also sync book files” on.`);
   const blob = new Blob([bytes as BlobPart]);
   await files.put(f.hash, blob);
   return blob;

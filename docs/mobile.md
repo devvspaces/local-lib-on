@@ -4,7 +4,7 @@ Setup and usage are in the user guide:
 
 - [Get it on your phone](https://devvspaces.github.io/local-lib-on/docs/start/phone)
 - [Using the phone app](https://devvspaces.github.io/local-lib-on/docs/phone/using)
-- [Sync with Dropbox](https://devvspaces.github.io/local-lib-on/docs/sync/dropbox)
+- [Sync with Dropbox](https://devvspaces.github.io/local-lib-on/docs/sync/dropbox), [OneDrive](https://devvspaces.github.io/local-lib-on/docs/sync/onedrive#phone) or [WebDAV](https://devvspaces.github.io/local-lib-on/docs/sync/folder-and-webdav#phone)
 
 The app itself is at **https://devvspaces.github.io/local-lib-on/**.
 

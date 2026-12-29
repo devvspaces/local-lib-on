@@ -8,14 +8,14 @@ Open **Settings → Sync & backup** and choose a location:
 
 | Location | Best for | Guide |
 | --- | --- | --- |
-| **Dropbox** | Most people. **The only option the phone app supports.** Free 2 GB plan. | [Dropbox](/sync/dropbox) |
-| **OneDrive** | You already pay for Microsoft 365. | [OneDrive](/sync/onedrive) |
+| **Dropbox** | Most people. The easiest with the phone app. Free 2 GB plan. | [Dropbox](/sync/dropbox) |
+| **OneDrive** | You already pay for Microsoft 365. Works with the phone app. | [OneDrive](/sync/onedrive) |
 | **Google Drive** | You already use Google Drive. | [Google Drive](/sync/google-drive) |
 | **Cloud folder** | iCloud Drive, or a Dropbox/Drive/OneDrive desktop app you already have installed. No sign-in needed. | [Cloud folder & WebDAV](/sync/folder-and-webdav) |
-| **WebDAV** | Your own server: Nextcloud, Synology, ownCloud… | [Cloud folder & WebDAV](/sync/folder-and-webdav#webdav) |
+| **WebDAV** | Your own server: Nextcloud, Synology, ownCloud… Works with the phone app if the server allows it. | [Cloud folder & WebDAV](/sync/folder-and-webdav#webdav) |
 
 ::: tip Planning to read on your phone?
-Choose **Dropbox**. The [phone app](/start/phone) syncs only through Dropbox for now.
+Choose **Dropbox**, **OneDrive** or **WebDAV**. The [phone app](/start/phone) can't use Google Drive or a cloud folder. Dropbox is the simplest: OneDrive asks you to sign in again on the phone about once a day, and WebDAV needs a server setting.
 :::
 
 ## The settings that matter

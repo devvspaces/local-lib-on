@@ -43,7 +43,7 @@ export function MobileReader({ bookId, onClose }: { bookId: number; onClose: () 
   const session = useReaderSession(bookId, true);
   const uid = uidOf(bookId);
 
-  // ── Load the book, fetching its file from Dropbox the first time ──
+  // ── Load the book, fetching its file from the sync location the first time ──
   useEffect(() => {
     let alive = true;
     (async () => {

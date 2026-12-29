@@ -9,7 +9,7 @@ Not installed yet? Start with [Get it on your phone](/start/phone).
 </div>
 
 - Your books are listed with their reading progress. Search at the top, or filter by **All**, **Reading**, **Unread** or **Finished**.
-- A **✓** next to a book means it's on the phone and works offline. A **cloud** icon means it's still in Dropbox and downloads the first time you open it.
+- A **✓** next to a book means it's on the phone and works offline. A **cloud** icon means it's still in your cloud storage and downloads the first time you open it.
 - Tap the **sync** button to sync now. A red banner explains if something went wrong.
 
 ## Reading
@@ -56,11 +56,11 @@ To free up space, go to **Settings → Remove downloads**. Books download again 
 
 ## Limits
 
-- **Dropbox only**: the phone can't sync through OneDrive, Google Drive, a cloud folder or WebDAV yet.
+- **Dropbox, OneDrive or WebDAV**: the phone can't sync through Google Drive or a cloud folder. On OneDrive, Microsoft asks you to sign in again about once a day.
 - **Books come from your computer.** You can't add new books on the phone: add them on the computer with **Also sync book files** on.
 - **Desktop-only features:** OCR, AI assistant, read-aloud and audiobooks, DjVu, PDF forms, and making image-occlusion cards.
 - **Covers** don't sync. EPUBs show their cover after you open them once; other books get a colored title card.
 
 ## Start over
 
-**Settings → Reset phone** removes the library, downloaded books and Dropbox sign-in from the phone. Nothing in your Dropbox is deleted, so you can sign in again and everything comes back.
+**Settings → Reset phone** removes the library, downloaded books and sync sign-in from the phone. Nothing in your cloud storage is deleted, so you can sign in again and everything comes back.

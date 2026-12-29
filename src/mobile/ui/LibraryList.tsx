@@ -3,7 +3,7 @@ import { CloudDownload, CheckCircle2, RefreshCw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, type Book } from "@/lib/api";
 import { files, useDataVersion } from "../store/db";
-import { bookFile, syncNow, tokenStore, useSync } from "../sync/run";
+import { bookFile, getConfig, isConnected, providerName, syncNow, useSync } from "../sync/run";
 import { Cover } from "./Cover";
 import { uidOf } from "../webApi";
 
@@ -17,8 +17,9 @@ export function LibraryList({ onOpen, onSettings }: { onOpen: (id: number) => vo
   const [books, setBooks] = useState<Book[]>([]);
   const [offline, setOffline] = useState<Set<string>>(new Set());
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [cloud, setCloud] = useState("the cloud");
 
-  useEffect(() => { tokenStore.load().then((t) => setSignedIn(!!t)); }, [v]);
+  useEffect(() => { getConfig().then(async (c) => { setCloud(providerName(c)); setSignedIn(await isConnected(c)); }); }, [v, sync.running]);
   useEffect(() => { api.listBooks({ text: q, status: filter === "all" ? undefined : filter }).then(setBooks); }, [q, filter, v]);
   useEffect(() => { files.keys().then((k) => setOffline(new Set(k))); }, [v]);
 
@@ -46,7 +47,7 @@ export function LibraryList({ onOpen, onSettings }: { onOpen: (id: number) => vo
 
       {sync.error && (
         <div className="shrink-0 border-b bg-destructive/10 px-4 py-2 text-xs text-destructive">
-          {sync.error} {sync.needsPassphrase && <button onClick={onSettings} className="underline">Open Settings</button>}
+          {sync.error} {(sync.needsPassphrase || sync.needsSignIn) && <button onClick={onSettings} className="underline">Open Settings</button>}
         </div>
       )}
 
@@ -54,7 +55,7 @@ export function LibraryList({ onOpen, onSettings }: { onOpen: (id: number) => vo
         {signedIn === false ? (
           <div className="flex flex-col items-center gap-3 p-8 text-center">
             <p className="font-medium">Connect your library</p>
-            <p className="text-sm text-muted-foreground">Sign in to the same Dropbox app your Mac syncs to, and your books, highlights and progress appear here.</p>
+            <p className="text-sm text-muted-foreground">Connect to the same Dropbox, OneDrive or WebDAV folder your computer syncs to, and your books, highlights and progress appear here.</p>
             <button onClick={onSettings} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Set up sync</button>
           </div>
         ) : books.length === 0 ? (
@@ -78,7 +79,7 @@ export function LibraryList({ onOpen, onSettings }: { onOpen: (id: number) => vo
                     </div>
                     {!f ? <span className="text-[10px] text-muted-foreground">no file</span>
                       : isOffline ? <CheckCircle2 className="h-4 w-4 text-primary" aria-label="On this phone" />
-                      : <CloudDownload className="h-4 w-4 text-muted-foreground" aria-label="In Dropbox" />}
+                      : <CloudDownload className="h-4 w-4 text-muted-foreground" aria-label={`In ${cloud}`} />}
                   </button>
                 </li>
               );

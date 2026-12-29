@@ -26,9 +26,9 @@ Good to know when sharing a key:
 - You can see how many people have linked the app, but nothing about their files.
 - The app key isn't a secret. Never share the **App secret**, though; Local Lib doesn't use it.
 
-## Can I use Local Lib with OneDrive or Google Drive on my phone?
+## Which sync services work on my phone?
 
-Not yet. The phone app only syncs through Dropbox. On the desktop, all of them work.
+Dropbox, OneDrive and WebDAV. Google Drive and cloud folders (such as iCloud Drive) work on the desktop only: a web app can't keep a folder on your phone open, and Google doesn't let a public web page stay signed in the way Dropbox and Microsoft do. See [Get it on your phone](/start/phone#connect).
 
 ## Can I add books from my phone?
 
