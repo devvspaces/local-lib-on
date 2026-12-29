@@ -57,6 +57,13 @@ jobs:
       - name: cargo check
         working-directory: src-tauri
         run: cargo check --all-targets
+      - name: Diagnose sherpa-onnx libs (temporary)
+        if: startsWith(matrix.platform, 'windows')
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          find target/sherpa-onnx-prebuilt -maxdepth 3 | head -40 || true
+          for f in target/debug/build/sherpa-onnx-sys-*/output; do echo "== $f"; cat "$f"; done
       - name: Keychain test (Windows Credential Manager size limit)
         if: startsWith(matrix.platform, 'windows')
         working-directory: src-tauri
