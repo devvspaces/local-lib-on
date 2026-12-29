@@ -37,19 +37,28 @@ The passphrase must match the one used when encryption was turned on, exactly, i
 ## Phone app
 
 **The library is empty.**
-Make sure you're signed in (Settings → Dropbox) and tap **Sync now**. The computer has to have synced to Dropbox at least once.
+Make sure you're signed in (Settings → Sync), with the same service and account as the computer, and tap **Sync now**. The computer has to have synced at least once.
 
 **"No readable file for this book."**
-The book file isn't in Dropbox. On the computer, tick **Also sync book files** in Settings → Sync & backup and click **Sync now**.
+The book file isn't in your cloud storage yet. On the computer, tick **Also sync book files** in Settings → Sync & backup and click **Sync now**.
+
+**"OneDrive session expired. Sign in again in Settings."**
+Normal for OneDrive on the phone: Microsoft limits web apps to about a day per sign-in. Open **Settings** and tap **Sign in with Microsoft**. If you're still signed in to Microsoft in the browser, it's one tap.
+
+**"AADSTS9002326" or "Cross-origin token redemption is permitted only for the 'Single-Page Application' client-type" on OneDrive.**
+The phone app's address was added under the wrong platform. In the Azure portal, add it under **Single-page application**, not "Mobile and desktop". See [Use OneDrive on the phone](/sync/onedrive#phone).
+
+**"Couldn't reach the WebDAV server from this page."**
+Your server doesn't allow requests from the phone app (CORS), or the address is wrong. See [Use WebDAV on the phone](/sync/folder-and-webdav#phone).
 
 **My library disappeared after a while.**
-It was probably opened in a Safari tab instead of the Home Screen app, and iOS cleared the storage. [Add it to the Home Screen](/start/phone#install-on-iphone-or-ipad), sign in again, and sync. Nothing was lost from Dropbox.
+It was probably opened in a Safari tab instead of the Home Screen app, and iOS cleared the storage. [Add it to the Home Screen](/start/phone#install-on-iphone-or-ipad), sign in again, and sync. Nothing was lost from your cloud storage.
 
 **Long-press doesn't select text in a PDF.**
 Some PDFs are scans with no text layer, so there's nothing to select. OCR text from the desktop is kept in the desktop's library and doesn't reach the phone, so on the phone these pages can only be read, not highlighted.
 
 **I want to start fresh.**
-Settings → **Reset phone**. Nothing in Dropbox is deleted.
+Settings → **Reset phone**. Nothing in your cloud storage is deleted.
 
 ## Reader
 

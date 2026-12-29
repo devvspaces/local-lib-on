@@ -1,6 +1,6 @@
 # Sync with OneDrive
 
-Use this with a **personal Microsoft account**. OneDrive works on desktop only; the [phone app](/start/phone) needs [Dropbox](/sync/dropbox).
+Use this with a **personal Microsoft account**. It works on the desktop and in the [phone app](#phone).
 
 ::: tip Already have the OneDrive app installed?
 Skip this page and use a [cloud folder](/sync/folder-and-webdav) inside your OneDrive folder instead. No sign-in needed.
@@ -26,3 +26,19 @@ You do this once. It's free.
 Your files appear in `OneDrive/Apps/<your app name>/`.
 
 Repeat step 2 on each computer, using the same Client ID.
+
+## Use OneDrive on the phone {#phone}
+
+The [phone app](/start/phone) uses the **same** app registration, so it sees the same `Apps/<your app name>/` folder.
+
+1. In the [Azure portal](https://portal.azure.com), open your app → **Authentication** → **Add a platform** → **Single-page application**.
+2. Enter `https://devvspaces.github.io/local-lib-on/` exactly, and click **Configure**. Keep the existing `http://localhost` entry: the desktop app still uses it.
+3. In the phone app, open **Settings**, choose **OneDrive** under **Sync**, and paste the same **Client ID**.
+4. Tap **Sign in with Microsoft** and approve.
+
+::: info You'll sign in again about once a day
+Microsoft limits web apps to a sign-in of about 24 hours. When it runs out, the phone says so; open **Settings** and tap **Sign in with Microsoft**. If you're still signed in to Microsoft in the browser, it's one tap. Dropbox doesn't have this limit.
+:::
+
+It has to be the **Single-page application** platform. Under "Mobile and desktop", Microsoft refuses the sign-in with an "AADSTS9002326" error.
+

@@ -5,8 +5,8 @@ import { Toaster, toast } from "@/components/ui/toast";
 import { PromptHost } from "@/components/ui/prompt";
 import { MobileApp } from "./ui/MobileApp";
 import { loadData } from "./store/db";
-import { completeSignIn } from "./sync/dropbox";
-import { syncNow, tokenStore } from "./sync/run";
+import { completeSignIn, PROVIDERS } from "./sync/oauth";
+import { syncNow, tokenStoreFor } from "./sync/run";
 import "./mobile.css";
 
 async function boot() {
@@ -14,9 +14,10 @@ async function boot() {
   // Ask the browser not to evict our library (granted automatically for Home Screen apps on iOS).
   navigator.storage?.persist?.().catch(() => {});
   try {
-    if (await completeSignIn(tokenStore)) toast("Signed in to Dropbox", "Syncing your library…", "success");
+    const p = await completeSignIn(tokenStoreFor);
+    if (p) toast(`Signed in to ${PROVIDERS[p].name}`, "Syncing your library…", "success");
   } catch (e) {
-    toast("Dropbox sign-in failed", e instanceof Error ? e.message : String(e), "error");
+    toast("Sign-in failed", e instanceof Error ? e.message : String(e), "error");
   }
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>

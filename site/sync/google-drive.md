@@ -1,6 +1,6 @@
 # Sync with Google Drive
 
-Google Drive works on desktop only; the [phone app](/start/phone) needs [Dropbox](/sync/dropbox).
+Google Drive works on desktop only. The [phone app](/start/phone) can use [Dropbox](/sync/dropbox), [OneDrive](/sync/onedrive#phone) or [WebDAV](/sync/folder-and-webdav#phone).
 
 ::: tip Already have Google Drive for desktop installed?
 Skip this page and use a [cloud folder](/sync/folder-and-webdav) inside your Google Drive folder instead. No sign-in needed.
