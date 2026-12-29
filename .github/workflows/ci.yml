@@ -23,6 +23,17 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+      - name: Restore sherpa-onnx libraries emptied by the cache
+        # rust-cache keeps the sherpa-onnx-sys build script's result but empties target/sherpa-onnx-prebuilt, so
+        # on a cache hit the libraries are gone and linking fails. Drop both so the build script downloads them again.
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          if [ -d target ] && ! find target/sherpa-onnx-prebuilt -type f \( -name '*.a' -o -name '*.lib' \) 2>/dev/null | grep -q .; then
+            echo "sherpa-onnx libraries missing: forcing a fresh download"
+            rm -rf target/sherpa-onnx-prebuilt
+            find target -maxdepth 5 -type d \( -path '*/build/sherpa-onnx-sys-*' -o -path '*/.fingerprint/sherpa-onnx-sys-*' \) -prune -exec rm -rf {} +
+          fi
       - run: bun install --frozen-lockfile
       - name: Typecheck + build frontend
         run: bun run build
@@ -51,19 +62,23 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+      - name: Restore sherpa-onnx libraries emptied by the cache
+        # rust-cache keeps the sherpa-onnx-sys build script's result but empties target/sherpa-onnx-prebuilt, so
+        # on a cache hit the libraries are gone and linking fails. Drop both so the build script downloads them again.
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          if [ -d target ] && ! find target/sherpa-onnx-prebuilt -type f \( -name '*.a' -o -name '*.lib' \) 2>/dev/null | grep -q .; then
+            echo "sherpa-onnx libraries missing: forcing a fresh download"
+            rm -rf target/sherpa-onnx-prebuilt
+            find target -maxdepth 5 -type d \( -path '*/build/sherpa-onnx-sys-*' -o -path '*/.fingerprint/sherpa-onnx-sys-*' \) -prune -exec rm -rf {} +
+          fi
       - name: Placeholder frontend (cargo check needs the dist folder)
         shell: bash
         run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
       - name: cargo check
         working-directory: src-tauri
         run: cargo check --all-targets
-      - name: Diagnose sherpa-onnx libs (temporary)
-        if: startsWith(matrix.platform, 'windows')
-        shell: bash
-        working-directory: src-tauri
-        run: |
-          find target/sherpa-onnx-prebuilt -maxdepth 3 | head -40 || true
-          for f in target/debug/build/sherpa-onnx-sys-*/output; do echo "== $f"; cat "$f"; done
       - name: Keychain test (Windows Credential Manager size limit)
         if: startsWith(matrix.platform, 'windows')
         working-directory: src-tauri
