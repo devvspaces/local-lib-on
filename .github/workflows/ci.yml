@@ -57,3 +57,7 @@ jobs:
       - name: cargo check
         working-directory: src-tauri
         run: cargo check --all-targets
+      - name: Keychain test (Windows Credential Manager size limit)
+        if: startsWith(matrix.platform, 'windows')
+        working-directory: src-tauri
+        run: cargo test --lib real_keychain -- --ignored

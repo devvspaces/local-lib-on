@@ -1,7 +1,7 @@
 //! Bring-your-own-key LLM assistant.
 //!   - Anthropic: native Messages API (raw HTTP; there is no official Rust SDK), streaming SSE.
 //!   - OpenAI-compatible: OpenAI, Ollama, LM Studio, OpenRouter… via /chat/completions streaming.
-//! API keys live in the OS keychain (macOS Keychain), never in SQLite.
+//! API keys live in the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service), never in SQLite.
 use crate::error::{AppError, AppResult};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -45,21 +45,76 @@ pub struct ChatMessage {
     pub content: String,
 }
 
-fn key_entry(provider: &str) -> AppResult<keyring::Entry> {
-    keyring::Entry::new(KEYCHAIN_SERVICE, provider).map_err(|e| AppError::other(format!("keychain: {e}")))
+fn key_entry(name: &str) -> AppResult<keyring::Entry> {
+    keyring::Entry::new(KEYCHAIN_SERVICE, name).map_err(|e| AppError::other(format!("keychain: {e}")))
 }
 
-pub fn get_key(provider: &str) -> Option<String> {
-    key_entry(provider).ok()?.get_password().ok().filter(|k| !k.is_empty())
+/// Where secrets are kept. The real one is the OS keychain; tests use a map.
+trait Vault {
+    fn get(&self, name: &str) -> Option<String>;
+    fn set(&self, name: &str, value: &str) -> AppResult<()>;
+    fn del(&self, name: &str);
 }
 
-pub fn set_key(provider: &str, key: Option<&str>) -> AppResult<()> {
-    let e = key_entry(provider)?;
-    match key.filter(|k| !k.trim().is_empty()) {
-        Some(k) => e.set_password(k.trim()).map_err(|e| AppError::other(format!("keychain: {e}"))),
-        None => { let _ = e.delete_credential(); Ok(()) }
+struct Keychain;
+impl Vault for Keychain {
+    fn get(&self, name: &str) -> Option<String> { key_entry(name).ok()?.get_password().ok() }
+    fn set(&self, name: &str, value: &str) -> AppResult<()> {
+        key_entry(name)?.set_password(value).map_err(|e| AppError::other(format!("keychain: {e}")))
     }
+    fn del(&self, name: &str) { if let Ok(e) = key_entry(name) { let _ = e.delete_credential(); } }
 }
+
+// Windows Credential Manager stores a secret as UTF-16 and caps it at 2560 bytes (1280 UTF-16 units),
+// which OAuth token JSON can exceed. Longer secrets are split across "<name>.part<i>" entries, and the
+// main entry holds a marker with the part count. Short secrets are stored as before.
+const CHUNK_UNITS: usize = 1200;
+const CHUNK_MARK: &str = "local-lib-chunks:";
+
+fn part_name(name: &str, i: usize) -> String { format!("{name}.part{i}") }
+
+fn split_secret(s: &str) -> Vec<String> {
+    let (mut out, mut cur, mut units) = (vec![], String::new(), 0);
+    for c in s.chars() {
+        if units + c.len_utf16() > CHUNK_UNITS { out.push(std::mem::take(&mut cur)); units = 0; }
+        cur.push(c);
+        units += c.len_utf16();
+    }
+    if !cur.is_empty() { out.push(cur); }
+    out
+}
+
+fn part_count(main: &str) -> Option<usize> { main.strip_prefix(CHUNK_MARK)?.parse().ok() }
+
+fn vault_get(v: &impl Vault, name: &str) -> Option<String> {
+    let main = v.get(name)?;
+    let s = match part_count(&main) {
+        Some(n) => (1..=n).map(|i| v.get(&part_name(name, i))).collect::<Option<String>>()?,
+        None => main,
+    };
+    Some(s).filter(|k| !k.is_empty())
+}
+
+fn vault_set(v: &impl Vault, name: &str, value: Option<&str>) -> AppResult<()> {
+    let old_parts = v.get(name).as_deref().and_then(part_count).unwrap_or(0);
+    let mut new_parts = 0;
+    match value.map(str::trim).filter(|k| !k.is_empty()) {
+        Some(k) if k.encode_utf16().count() <= CHUNK_UNITS => v.set(name, k)?,
+        Some(k) => {
+            let parts = split_secret(k);
+            for (i, p) in parts.iter().enumerate() { v.set(&part_name(name, i + 1), p)?; }
+            new_parts = parts.len();
+            v.set(name, &format!("{CHUNK_MARK}{new_parts}"))?;
+        }
+        None => v.del(name),
+    }
+    for i in new_parts + 1..=old_parts { v.del(&part_name(name, i)); }
+    Ok(())
+}
+
+pub fn get_key(provider: &str) -> Option<String> { vault_get(&Keychain, provider) }
+
+pub fn set_key(provider: &str, key: Option<&str>) -> AppResult<()> { vault_set(&Keychain, provider, key) }
 
 #[derive(Clone, Default)]
 pub struct Llm {
@@ -300,6 +355,74 @@ pub async fn list_models(cfg: &LlmConfig) -> AppResult<Vec<ModelInfo>> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    struct MapVault(RefCell<HashMap<String, String>>);
+    impl Vault for MapVault {
+        fn get(&self, n: &str) -> Option<String> { self.0.borrow().get(n).cloned() }
+        fn set(&self, n: &str, v: &str) -> AppResult<()> {
+            // Behave like Windows Credential Manager.
+            if v.encode_utf16().count() * 2 > 2560 { return Err(AppError::other("longer than platform limit of 2560 chars")); }
+            self.0.borrow_mut().insert(n.into(), v.into()); Ok(())
+        }
+        fn del(&self, n: &str) { self.0.borrow_mut().remove(n); }
+    }
+
+    #[test]
+    fn long_secrets_are_split_to_fit_windows_credential_manager() {
+        let v = MapVault::default();
+        let token = format!(r#"{{"access_token":"{}","refresh_token":"{}","expires_at":1}}"#, "a".repeat(1400), "r".repeat(64));
+        vault_set(&v, "oauth-dropbox", Some(&token)).unwrap();
+        assert_eq!(vault_get(&v, "oauth-dropbox").as_deref(), Some(token.as_str()));
+        assert_eq!(v.get("oauth-dropbox").as_deref(), Some("local-lib-chunks:2"));
+
+        // Shorter value: stored directly, old parts removed.
+        vault_set(&v, "oauth-dropbox", Some("short")).unwrap();
+        assert_eq!(vault_get(&v, "oauth-dropbox").as_deref(), Some("short"));
+        assert_eq!(v.0.borrow().len(), 1);
+
+        // Long again, then sign out: everything removed.
+        vault_set(&v, "oauth-dropbox", Some(&token)).unwrap();
+        vault_set(&v, "oauth-dropbox", None).unwrap();
+        assert!(v.0.borrow().is_empty());
+        assert_eq!(vault_get(&v, "oauth-dropbox"), None);
+    }
+
+    #[test]
+    fn split_respects_utf16_units_and_round_trips() {
+        let s: String = "😀é".repeat(2000);
+        let parts = split_secret(&s);
+        assert!(parts.iter().all(|p| p.encode_utf16().count() <= CHUNK_UNITS));
+        assert_eq!(parts.concat(), s);
+        let v = MapVault::default();
+        vault_set(&v, "x", Some(&s)).unwrap();
+        assert_eq!(vault_get(&v, "x"), Some(s));
+    }
+
+    /// Against the real OS keychain (Windows Credential Manager in CI). Run with `-- --ignored`.
+    #[test]
+    #[ignore]
+    fn real_keychain_long_secret() {
+        let name = "test-long-secret";
+        let token = format!(r#"{{"access_token":"{}","refresh_token":"{}","expires_at":1}}"#, "sl.".repeat(600), "r".repeat(64));
+        set_key(name, Some(&token)).unwrap();
+        assert_eq!(get_key(name).as_deref(), Some(token.as_str()));
+        set_key(name, Some("short")).unwrap();
+        assert_eq!(get_key(name).as_deref(), Some("short"));
+        set_key(name, None).unwrap();
+        assert_eq!(get_key(name), None);
+        assert!(Keychain.get(&part_name(name, 1)).is_none());
+    }
+
+    #[test]
+    fn missing_part_reads_as_not_signed_in() {
+        let v = MapVault::default();
+        vault_set(&v, "x", Some(&"z".repeat(3000))).unwrap();
+        v.del("x.part2");
+        assert_eq!(vault_get(&v, "x"), None);
+    }
+
     use super::*;
 
     #[test]
