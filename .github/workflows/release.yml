@@ -98,8 +98,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V=${{ steps.version.outputs.version }}
-          gh release create "v$V" --draft --title "Local Lib v$V" --notes-file notes.md --target "${{ steps.bump.outputs.sha }}"
-          echo "id=$(gh api repos/${{ github.repository }}/releases --jq ".[] | select(.tag_name == \"v$V\") | .id" | head -n1)" >> "$GITHUB_OUTPUT"
+          # Create through the API so the response carries the id. Looking the draft up in the release list
+          # straight after creating it can come back empty, and then the builds upload nothing.
+          ID=$(gh api -X POST repos/${{ github.repository }}/releases \
+            -f tag_name="v$V" -f target_commitish="${{ steps.bump.outputs.sha }}" -f name="Local Lib v$V" \
+            -F draft=true -F body=@notes.md --jq .id)
+          if [ -z "$ID" ]; then echo "Could not create the draft release"; exit 1; fi
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
@@ -199,4 +204,9 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api -X PATCH repos/${{ github.repository }}/releases/${{ needs.prepare.outputs.release_id }} -F draft=false -F make_latest=true
+        run: |
+          ID="${{ needs.prepare.outputs.release_id }}"
+          if [ -z "$ID" ]; then echo "No release id from prepare"; exit 1; fi
+          N=$(gh api repos/${{ github.repository }}/releases/$ID --jq '.assets | length')
+          if [ "$N" -eq 0 ]; then echo "The draft release has no files: the builds didn't upload. Not publishing."; exit 1; fi
+          gh api -X PATCH repos/${{ github.repository }}/releases/$ID -F draft=false -F make_latest=true
