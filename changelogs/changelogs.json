@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.1",
+    "date": "2026-12-29",
+    "features": [
+      "User guide at devvspaces.github.io/local-lib-on/docs, with links from Settings: User guide, What's new, and a setup guide next to each cloud service",
+      "The phone app can now sync through OneDrive and WebDAV as well as Dropbox"
+    ],
+    "fixes": [
+      "Windows: signing in to Dropbox, OneDrive or Google Drive failed with \"password encoded as UTF-16 is longer than platform limit of 2560 chars\""
+    ]
+  },
+  {
     "version": "0.1.0",
     "date": "2026-11-08",
     "features": [
