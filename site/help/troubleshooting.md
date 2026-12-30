@@ -26,10 +26,10 @@ The permissions weren't submitted before you signed in. In the Dropbox App Conso
 The message after it says why. Common causes: no internet connection, a sign-in that expired (sign out and back in), or a wrong encryption passphrase on this device.
 
 **My changes from another device haven't arrived.**
-Both devices have to sync: the one with the changes uploads them, then the other picks them up. Click **Sync now** on both, in that order.
+Both devices have to be online with Local Lib open: the one with the changes uploads them within a few seconds, and the other picks them up within 2 minutes. To hurry it along, click the cloud button in the top bar (or **Sync** on the phone) on the device with the changes, then on the other.
 
 **A note appears twice.**
-It was edited on two devices before they synced. Local Lib keeps both versions so nothing is lost. Delete the one you don't want.
+It was edited on two devices before they synced. Local Lib keeps both versions so nothing is lost: the other one is titled "(conflict copy)". Delete the one you don't want.
 
 **"Couldn't unlock" or a passphrase error.**
 The passphrase must match the one used when encryption was turned on, exactly, including capitals. If it's truly lost, see [Encryption](/sync/encryption): the synced copy can't be recovered, but each device's own library is fine.

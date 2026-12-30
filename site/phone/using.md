@@ -23,7 +23,8 @@ Not installed yet? Start with [Get it on your phone](/start/phone).
 - Tap the **right or left edge** of the page, or the **‹ ›** buttons, to turn pages. Tap the **middle** of the page to show or hide the bars.
 - The top bar has **Contents**, **Highlights and bookmarks**, **Display** and the **bookmark** button.
 - **Display** sets the theme (Light, Dark or Auto). For EPUBs: text size, font, and **Pages** or **Scroll** layout. For PDFs: fit **Width** or **Page**, page colour (Normal, Sepia, Dark) and **Reflow text**. These settings stay on the phone.
-- Your position syncs: after a sync, the same book opens where you stopped on your other device, and the other way round.
+- Your position syncs. If you read further on another device, the phone offers **Go there** instead of jumping while you read.
+- Highlights and bookmarks made on your computer appear in the open book after the next sync, without closing it.
 
 ## Highlights and notes
 
@@ -42,11 +43,14 @@ The **Review** tab shows how many cards are due. Tap **Show answer**, then **Aga
 
 ## When it syncs
 
-- when you open the app;
-- when you close a book;
-- when you switch away from the app;
-- when you come back to it after a minute or more;
-- when you tap **Sync**.
+The phone syncs on its own while it's online. You don't need to tap anything:
+
+- a few seconds after you highlight, take a note, review a card or read on;
+- when you open the app, switch away from it, or come back to it;
+- every 2 minutes while it's open, to pick up changes from your other devices;
+- when the connection comes back after being offline.
+
+You can still tap **Sync** to sync right now.
 
 ## Offline
 
@@ -59,7 +63,7 @@ To free up space, go to **Settings → Remove downloads**. Books download again 
 - **Dropbox, OneDrive or WebDAV**: the phone can't sync through Google Drive or a cloud folder. On OneDrive, Microsoft asks you to sign in again about once a day.
 - **Books come from your computer.** You can't add new books on the phone: add them on the computer with **Also sync book files** on.
 - **Desktop-only features:** OCR, AI assistant, read-aloud and audiobooks, DjVu, PDF forms, and making image-occlusion cards.
-- **Covers** don't sync. EPUBs show their cover after you open them once; other books get a colored title card.
+- **Covers** come from your computer (it uploads them with your library). Until a cover arrives, EPUBs show their own cover once opened, and other books get a colored title card.
 
 ## Start over
 

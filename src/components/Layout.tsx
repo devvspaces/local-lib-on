@@ -27,6 +27,7 @@ import { useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { api } from "@/lib/api";
+import { CloudSyncButton } from "@/components/CloudSyncButton";
 
 const NAV: { id: AppView; label: string; icon: typeof Library }[] = [
   { id: "library", label: "Library", icon: Library },
@@ -118,6 +119,7 @@ export function Layout() {
             </div>
           ))}
         </div>
+        <CloudSyncButton />
         <div className="flex items-center gap-0.5 rounded-md border bg-secondary/50 p-0.5">
           {([["light", Sun], ["dark", Moon], ["system", Monitor]] as const).map(([t, Icon]) => (
             <button key={t} onClick={() => setTheme(t)} aria-label={`${t} theme`} className={cn("rounded p-1 cursor-pointer", theme === t ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground")}>

@@ -1,0 +1,293 @@
+{
+  "device_id": "35f548f5122c",
+  "device_name": "Test Mac",
+  "exported_at": "2026-12-30T11:40:04.216Z",
+  "books": [
+    {
+      "added_at": "2026-12-30T11:40:04.189Z",
+      "authors": "[\"Ada Lovelace\"]",
+      "collections": "[\"5c20c2c4c0fc4107604ee136101f5416\"]",
+      "cover": null,
+      "description": null,
+      "doi": null,
+      "edition": null,
+      "favorite": 0,
+      "files": "[{\"format\":\"epub\",\"hash\":\"hash-epub-1\",\"name\":\"shared.epub\",\"size\":1234}]",
+      "isbn": null,
+      "item_type": "book",
+      "language": null,
+      "metadata_source": null,
+      "num_pages": null,
+      "place": null,
+      "publisher": null,
+      "rating": null,
+      "series": null,
+      "series_index": null,
+      "short_title": null,
+      "status": "unread",
+      "subtitle": null,
+      "tags": "[]",
+      "title": "Shared Book",
+      "uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "updated_at": "2026-12-30T11:40:04.190Z",
+      "year": 2020
+    }
+  ],
+  "collections": [
+    {
+      "name": "Reading list",
+      "parent_uid": null,
+      "sort": 0,
+      "uid": "5c20c2c4c0fc4107604ee136101f5416",
+      "updated_at": "2026-12-30T11:40:04.190Z"
+    }
+  ],
+  "annotations": [
+    {
+      "anchor": "{\"cfi\":\"epubcfi(/6/4!/4/2,/1:0,/1:10)\"}",
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "color": "#ffd400",
+      "comment": "from desktop",
+      "created_at": "2026-12-30T11:40:04.191Z",
+      "id": "ann-1",
+      "kind": "highlight",
+      "page_label": null,
+      "style": null,
+      "tags": "[]",
+      "text": "t",
+      "updated_at": "2026-12-30T11:40:04.191Z"
+    }
+  ],
+  "bookmarks": [
+    {
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "created_at": "2026-12-30T11:40:04.194Z",
+      "id": "bm-1",
+      "label": "Chapter 2",
+      "locator": "{\"cfi\":\"epubcfi(/6/8)\"}",
+      "updated_at": "1970-01-01T00:00:00.000Z"
+    }
+  ],
+  "notes": [
+    {
+      "body": "desktop body",
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "created_at": "2026-12-30T11:40:04.194Z",
+      "id": "note-1",
+      "title": "Thoughts",
+      "updated_at": "2026-12-30T11:40:04.194Z"
+    }
+  ],
+  "progress": [
+    {
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "locator": "{\"cfi\":\"epubcfi(/6/10)\"}",
+      "percent": 0.42,
+      "settings": null,
+      "updated_at": "2026-12-30T11:40:04.202Z"
+    }
+  ],
+  "cards": [
+    {
+      "annotation_id": "ann-1",
+      "back": "Ada",
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "created_at": "2026-12-30T11:40:04.202Z",
+      "due": "2026-01-01T00:00:00.000Z",
+      "front": "Who wrote it?",
+      "fsrs": "{}",
+      "id": "card-1",
+      "is_new": 0,
+      "kind": "basic",
+      "media": null,
+      "suspended": 0,
+      "updated_at": "2026-12-30T11:40:04.202Z"
+    }
+  ],
+  "reviews": [
+    {
+      "card_id": "card-1",
+      "rating": 3,
+      "reviewed_at": "2026-11-30T09:00:00.000Z",
+      "seconds": 7,
+      "updated_at": "2026-11-30T09:00:00.000Z"
+    }
+  ],
+  "tombstones": [
+    {
+      "deleted_at": "2026-12-30T11:40:04.202Z",
+      "key": "ann-gone",
+      "tbl": "annotations"
+    }
+  ],
+  "plans": [],
+  "format": 2,
+  "clock": "1798630804215-0000-35f548f5122c",
+  "crdt": {
+    "annotations": {
+      "ann-1": {
+        "d": {
+          "anchor": "{\"cfi\":\"epubcfi(/6/4!/4/2,/1:0,/1:10)\"}",
+          "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+          "color": "#ffd400",
+          "comment": "from desktop",
+          "created_at": "2026-12-30T11:40:04.191Z",
+          "kind": "highlight",
+          "tags": "[]",
+          "text": "t"
+        },
+        "c": {
+          "anchor": "1798630804191-0000-35f548f5122c",
+          "book_uid": "1798630804191-0000-35f548f5122c",
+          "color": "1798630804191-0000-35f548f5122c",
+          "comment": "1798630804191-0000-35f548f5122c",
+          "created_at": "1798630804191-0000-35f548f5122c",
+          "kind": "1798630804191-0000-35f548f5122c",
+          "tags": "1798630804191-0000-35f548f5122c",
+          "text": "1798630804191-0000-35f548f5122c"
+        }
+      },
+      "ann-gone": {
+        "d": {
+          "_del": 1
+        },
+        "c": {
+          "_del": "1798630804202-0000-35f548f5122c"
+        }
+      }
+    },
+    "bookmarks": {
+      "bm-1": {
+        "d": {
+          "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+          "created_at": "2026-12-30T11:40:04.194Z",
+          "label": "Chapter 2",
+          "locator": "{\"cfi\":\"epubcfi(/6/8)\"}"
+        },
+        "c": {
+          "book_uid": "0000000000000-0000-35f548f5122c",
+          "created_at": "0000000000000-0000-35f548f5122c",
+          "label": "0000000000000-0000-35f548f5122c",
+          "locator": "0000000000000-0000-35f548f5122c"
+        }
+      }
+    },
+    "books": {
+      "b6064ebc7ce9767027587bc221ff15c4": {
+        "d": {
+          "added_at": "2026-12-30T11:40:04.189Z",
+          "authors": "[\"Ada Lovelace\"]",
+          "col:5c20c2c4c0fc4107604ee136101f5416": 1,
+          "favorite": 0,
+          "file:hash-epub-1": {
+            "format": "epub",
+            "name": "shared.epub",
+            "size": 1234
+          },
+          "item_type": "book",
+          "status": "unread",
+          "title": "Shared Book",
+          "year": 2020
+        },
+        "c": {
+          "added_at": "1798630804190-0000-35f548f5122c",
+          "authors": "0000000000000-0000-",
+          "col:5c20c2c4c0fc4107604ee136101f5416": "1798630804190-0000-35f548f5122c",
+          "favorite": "1798630804190-0000-35f548f5122c",
+          "file:hash-epub-1": "1798630804190-0000-35f548f5122c",
+          "item_type": "1798630804190-0000-35f548f5122c",
+          "status": "1798630804190-0000-35f548f5122c",
+          "title": "0000000000000-0000-",
+          "year": "0000000000000-0000-"
+        }
+      }
+    },
+    "cards": {
+      "card-1": {
+        "d": {
+          "annotation_id": "ann-1",
+          "back": "Ada",
+          "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+          "created_at": "2026-12-30T11:40:04.202Z",
+          "front": "Who wrote it?",
+          "kind": "basic",
+          "sched": {
+            "due": "2026-01-01T00:00:00.000Z",
+            "fsrs": "{}",
+            "is_new": 0
+          },
+          "suspended": 0
+        },
+        "c": {
+          "annotation_id": "1798630804202-0000-35f548f5122c",
+          "back": "1798630804202-0000-35f548f5122c",
+          "book_uid": "1798630804202-0000-35f548f5122c",
+          "created_at": "1798630804202-0000-35f548f5122c",
+          "front": "1798630804202-0000-35f548f5122c",
+          "kind": "1798630804202-0000-35f548f5122c",
+          "sched": "1798630804202-0000-35f548f5122c",
+          "suspended": "1798630804202-0000-35f548f5122c"
+        }
+      }
+    },
+    "chats": {},
+    "collections": {
+      "5c20c2c4c0fc4107604ee136101f5416": {
+        "d": {
+          "name": "Reading list",
+          "sort": 0
+        },
+        "c": {
+          "name": "1798630804190-0000-35f548f5122c",
+          "sort": "1798630804190-0000-35f548f5122c"
+        }
+      }
+    },
+    "notes": {
+      "note-1": {
+        "d": {
+          "body": "desktop body",
+          "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+          "created_at": "2026-12-30T11:40:04.194Z",
+          "title": "Thoughts"
+        },
+        "c": {
+          "body": "1798630804194-0000-35f548f5122c",
+          "book_uid": "1798630804194-0000-35f548f5122c",
+          "created_at": "1798630804194-0000-35f548f5122c",
+          "title": "1798630804194-0000-35f548f5122c"
+        }
+      }
+    },
+    "plans": {},
+    "progress": {
+      "b6064ebc7ce9767027587bc221ff15c4": {
+        "d": {
+          "pos": {
+            "locator": "{\"cfi\":\"epubcfi(/6/10)\"}",
+            "percent": 0.42
+          }
+        },
+        "c": {
+          "pos": "1798630804202-0000-35f548f5122c"
+        }
+      }
+    },
+    "reviews": {
+      "card-1|2026-11-30T09:00:00.000Z": {
+        "d": {
+          "card_id": "card-1",
+          "rating": 3,
+          "reviewed_at": "2026-11-30T09:00:00.000Z",
+          "seconds": 7
+        },
+        "c": {
+          "card_id": "1796029200000-0000-35f548f5122c",
+          "rating": "1796029200000-0000-35f548f5122c",
+          "reviewed_at": "1796029200000-0000-35f548f5122c",
+          "seconds": "1796029200000-0000-35f548f5122c"
+        }
+      }
+    }
+  }
+}

@@ -1,17 +1,18 @@
-// Interop with the desktop sync format. Fixtures come from the Rust side:
+// Interop with the desktop's sync files. Fixtures come from the Rust side:
 //   cd src-tauri && cargo test export_mobile_fixtures -- --ignored
+// (desktop-state.json is what a v1 desktop publishes, desktop-state-v2.json a v2 one.)
 // This suite also writes __fixtures__/phone-state.json, which `cloudsync::tests::merges_phone_state_fixture` merges back.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { open, seal, unlock, type CryptoHeader } from "./crypto";
-import { exportState, merge, recordDelete } from "./merge";
-import { emptyData, type State, type SyncReport } from "./types";
+import { emptyMirror, Hlc, type StateV2 } from "./crdt";
+import { publishState, recordDelete, syncLocal } from "./local";
+import { emptyData, type Data } from "./types";
 
 const FX = join(__dirname, "__fixtures__");
 const read = (f: string) => new Uint8Array(readFileSync(join(FX, f)));
-const desktop = (): State => JSON.parse(readFileSync(join(FX, "desktop-state.json"), "utf8"));
-const report = (): SyncReport => ({ pulled_devices: 0, applied: 0, deleted: 0, conflicts: 0, files_down: 0, at: "" });
+const desktop = (v2 = false): StateV2 => JSON.parse(readFileSync(join(FX, v2 ? "desktop-state-v2.json" : "desktop-state.json"), "utf8"));
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 describe("crypto (matches src-tauri/src/crypto.rs)", () => {
@@ -33,97 +34,89 @@ describe("crypto (matches src-tauri/src/crypto.rs)", () => {
   }, 30_000);
 });
 
-describe("merge (port of cloudsync::merge)", () => {
-  it("takes in a desktop state", () => {
-    const d = emptyData();
+/** A phone: its tables, mirror and clock, syncing with the given device states. */
+function phone(d: Data = emptyData()) {
+  const p = { d, m: emptyMirror(), hlc: new Hlc("phone01"), fresh: true };
+  return {
+    ...p,
+    sync(...remotes: StateV2[]) { const r = syncLocal(p.d, p.m, p.hlc, "phone01", remotes, p.fresh); p.fresh = false; return r; },
+    publish() { return publishState("phone01", "iPhone", p.m, p.hlc.last); },
+  };
+}
+
+describe("sync v2 with the desktop", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2027-06-01T12:00:00.000Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  for (const v2 of [false, true]) {
+    it(`takes in a ${v2 ? "v2" : "v1"} desktop's state`, () => {
+      const ph = phone();
+      const st = desktop(v2);
+      const r = ph.sync(st);
+      const d = ph.d;
+      const uid = st.books[0].uid as string;
+      expect(d.books[uid]).toMatchObject({ title: "Shared Book", authors: '["Ada Lovelace"]' });
+      expect(JSON.parse(d.books[uid].collections as string)).toEqual([st.collections[0].uid]);
+      expect(d.annotations["ann-1"].comment).toBe("from desktop");
+      expect(d.annotations["ann-gone"]).toBeUndefined();
+      expect(d.bookmarks["bm-1"].label).toBe("Chapter 2");
+      expect(d.notes["note-1"].body).toBe("desktop body");
+      expect(d.progress[uid].percent).toBe(0.42);
+      expect(d.cards["card-1"].annotation_id).toBe("ann-1");
+      expect(Object.keys(d.reviews)).toHaveLength(1);
+      expect(r.bookUids.has(uid)).toBe(true);
+      // Again: nothing to do, nothing to publish.
+      const again = ph.sync(st);
+      expect([again.applied, again.deleted, again.modified]).toEqual([0, 0, false]);
+    });
+  }
+
+  it("repairs 'Unknown author' on a phone upgrading from v1 (its row was newer, with empty authors)", () => {
     const st = desktop();
-    merge(d, st, null, report());
     const uid = st.books[0].uid as string;
-    expect(d.books[uid].title).toBe("Shared Book");
-    expect(JSON.parse(d.books[uid].collections as string)).toEqual([st.collections[0].uid]);
-    expect(d.annotations["ann-1"].comment).toBe("from desktop");
-    expect(d.annotations["ann-gone"]).toBeUndefined();
-    expect(d.tombstones["annotations|ann-gone"]).toBeDefined();
-    expect(d.bookmarks["bm-1"].label).toBe("Chapter 2");
-    expect(d.notes["note-1"].body).toBe("desktop body");
-    expect(d.progress[uid].percent).toBe(0.42);
-    expect(d.cards["card-1"].annotation_id).toBe("ann-1");
-    expect(Object.keys(d.reviews)).toHaveLength(1);
+    const d = emptyData();
+    d.books[uid] = { ...st.books[0], authors: "[]", status: "reading", updated_at: "2027-05-01T00:00:00.000Z" };
+    const ph = phone(d);
+    ph.sync(st);
+    expect(d.books[uid]).toMatchObject({ authors: '["Ada Lovelace"]', status: "reading" });
   });
 
-  it("is last-writer-wins and ignores older copies", () => {
-    const d = emptyData();
+  it("v1 deletions recorded on the phone still apply after the upgrade", () => {
     const st = desktop();
-    merge(d, st, null, report());
-    d.annotations["ann-1"].comment = "newer here";
-    d.annotations["ann-1"].updated_at = "2999-01-01T00:00:00.000Z";
-    const r = report();
-    merge(d, st, null, r);
-    expect(d.annotations["ann-1"].comment).toBe("newer here");
+    const d = emptyData();
+    d.tombstones["annotations|ann-1"] = { tbl: "annotations", key: "ann-1", deleted_at: "2027-05-01T00:00:00.000Z" };
+    const ph = phone(d);
+    ph.sync(st);
+    expect(d.annotations["ann-1"]).toBeUndefined();
+    expect(d.tombstones).toEqual({});
   });
 
-  it("keeps a row changed after its tombstone", () => {
-    const d = emptyData();
-    const st = desktop();
-    merge(d, st, null, report());
-    d.notes["note-1"].updated_at = "2999-01-01T00:00:00.000Z";
-    merge(d, { ...st, tombstones: [{ tbl: "notes", key: "note-1", deleted_at: "2027-01-01T00:00:00.000Z" }] }, null, report());
-    expect(d.notes["note-1"]).toBeDefined();
-    merge(d, { ...st, tombstones: [{ tbl: "notes", key: "note-1", deleted_at: "3000-01-01T00:00:00.000Z" }] }, null, report());
-    expect(d.notes["note-1"]).toBeUndefined();
-  });
-
-  it("keeps both copies of a note edited on both sides", () => {
-    const d = emptyData();
-    const st = desktop();
-    merge(d, st, null, report());
-    const since = "2000-01-01T00:00:00.000Z";
-    d.notes["note-1"] = { ...d.notes["note-1"], body: "phone edit", updated_at: "2998-01-01T00:00:00.000Z" };
-    const r = report();
-    merge(d, { ...st, notes: [{ ...st.notes[0], body: "desktop edit", updated_at: "2999-01-01T00:00:00.000Z" }] }, since, r);
-    expect(r.conflicts).toBe(1);
-    expect(d.notes["note-1"].body).toBe("phone edit");
-    const copy = Object.values(d.notes).find((n) => String(n.title).includes("conflict copy from Test Mac"));
-    expect(copy?.body).toBe("desktop edit");
-  });
-
-  it("adopts another device's uid for the same file, carrying rows along", () => {
-    const d = emptyData();
-    const st = desktop();
-    merge(d, st, null, report());
-    const oldUid = st.books[0].uid as string;
-    const other: State = { ...st, device_id: "other", books: [{ ...st.books[0], uid: "uid-from-ipad", title: "Shared Book (iPad)", updated_at: "2000-01-01T00:00:00.000Z" }], annotations: [], bookmarks: [], notes: [], progress: [], cards: [], reviews: [], tombstones: [], collections: [] };
-    merge(d, other, null, report());
-    expect(d.books[oldUid]).toBeUndefined();
-    expect(d.books["uid-from-ipad"].title).toBe("Shared Book (iPad)");
-    expect(d.annotations["ann-1"].book_uid).toBe("uid-from-ipad");
-    expect(d.progress["uid-from-ipad"]).toBeDefined();
-  });
-
-  it("exports in the desktop's shape (writes phone-state.json for the Rust test)", () => {
-    const d = emptyData();
-    const st = desktop();
-    merge(d, st, null, report());
+  it("publishes in the desktop's shape (writes phone-state.json for the Rust test)", () => {
+    const st = desktop(true);
+    const ph = phone();
+    ph.sync(st);
+    const d = ph.d;
     const uid = st.books[0].uid as string;
-    const t = "2999-06-01T12:00:00.000Z";
+    vi.setSystemTime(new Date("2027-06-01T12:05:00.000Z"));
     // What the phone's webApi does for: edit a highlight, add one, read on, review a card, delete a bookmark.
-    Object.assign(d.annotations["ann-1"], { comment: "edited on phone", updated_at: t });
-    d.annotations["ann-phone"] = { id: "ann-phone", book_uid: uid, kind: "highlight", color: "#5fb236", anchor: JSON.stringify({ cfi: "epubcfi(/6/12!/4/2,/1:0,/1:5)" }), page_label: null, text: "phone", comment: null, tags: "[]", style: null, created_at: t, updated_at: t };
-    d.progress[uid] = { book_uid: uid, locator: JSON.stringify({ cfi: "epubcfi(/6/12)" }), percent: 0.77, settings: null, updated_at: t };
-    Object.assign(d.cards["card-1"], { is_new: 0, updated_at: t });
-    d.reviews[`card-1|${t}`] = { card_id: "card-1", rating: 4, reviewed_at: t, seconds: 3 };
+    d.annotations["ann-1"].comment = "edited on phone";
+    d.annotations["ann-phone"] = { id: "ann-phone", book_uid: uid, kind: "highlight", color: "#5fb236", anchor: JSON.stringify({ cfi: "epubcfi(/6/12!/4/2,/1:0,/1:5)" }), page_label: null, text: "phone", comment: null, tags: "[]", style: null, created_at: "2027-06-01T12:05:00.000Z" };
+    d.progress[uid] = { book_uid: uid, locator: JSON.stringify({ cfi: "epubcfi(/6/12)" }), percent: 0.77, settings: null };
+    d.cards["card-1"].is_new = 0;
+    d.reviews["card-1|2027-06-01T12:05:00.000Z"] = { card_id: "card-1", rating: 4, reviewed_at: "2027-06-01T12:05:00.000Z", seconds: 3 };
     recordDelete(d, "bookmarks", "bm-1");
-    d.tombstones["bookmarks|bm-1"].deleted_at = t;
-
-    const out = exportState(d, "phone01", "iPhone");
+    const r = ph.sync();
+    expect(r.stamped).toBe(5);
+    const out = ph.publish();
+    expect(out.format).toBe(2);
     expect(Object.keys(out.books[0]).sort()).toEqual(Object.keys(st.books[0]).sort());
     expect(Object.keys(out.annotations[0]).sort()).toEqual(Object.keys(st.annotations[0]).sort());
     expect(Object.keys(out.cards[0]).sort()).toEqual(Object.keys(st.cards[0]).sort());
-    writeFileSync(join(FX, "phone-state.json"), JSON.stringify({ ...out, exported_at: t }, null, 2)); // stable file across runs
+    expect(out.tombstones).toContainEqual(expect.objectContaining({ tbl: "bookmarks", key: "bm-1" }));
+    writeFileSync(join(FX, "phone-state.json"), JSON.stringify(out, null, 2));
 
-    // And merging our own export back is a no-op.
-    const again = report();
-    merge(d, out, null, again);
-    expect(again.applied).toBe(0);
+    // The desktop merging this back and publishing changes nothing on the phone.
+    const back = ph.sync(out);
+    expect([back.applied, back.deleted, back.modified]).toEqual([0, 0, false]);
   });
 });

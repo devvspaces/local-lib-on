@@ -3,6 +3,7 @@ mod backup;
 mod cards;
 mod cloud;
 mod cloudsync;
+mod crdt;
 mod storage;
 mod connector;
 mod crypto;
@@ -1154,11 +1155,24 @@ async fn set_sync_passphrase(state: State<'_, AppState>, passphrase: String) -> 
     Ok(created)
 }
 
+/// One sync at a time: a manual sync waits for a running one, background triggers skip.
+static SYNC_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// Wakes the background loop for a sync now (window focus, reader closed…).
+static SYNC_KICK: std::sync::LazyLock<tokio::sync::Notify> = std::sync::LazyLock::new(tokio::sync::Notify::new);
+
 async fn do_sync(app: &AppHandle) -> AppResult<cloudsync::SyncReport> {
+    let _guard = SYNC_LOCK.lock().await;
+    sync_locked(app).await
+}
+
+async fn sync_locked(app: &AppHandle) -> AppResult<cloudsync::SyncReport> {
     let state = app.state::<AppState>();
     let cfg = sync_config(&state.db);
-    let target = sync_store(&cfg)?;
-    let res = cloudsync::run(&state.db, &target, &cfg, &downloads::download_dir(&state.db), Some(&state.data_dir.join("card-media"))).await;
+    let _ = app.emit("sync_started", ());
+    let res = match sync_store(&cfg) {
+        Ok(target) => cloudsync::run(&state.db, &target, &cfg, &downloads::download_dir(&state.db), Some(&state.data_dir.join("card-media")), Some(&state.covers_dir())).await,
+        Err(e) => Err(e),
+    };
     let report = match &res {
         Ok(r) => r.clone(),
         Err(e) => cloudsync::SyncReport { at: chrono::Utc::now().to_rfc3339(), error: Some(e.to_string()), ..Default::default() },
@@ -1166,10 +1180,16 @@ async fn do_sync(app: &AppHandle) -> AppResult<cloudsync::SyncReport> {
     let _ = kv_set(&state.db, "sync_status", &serde_json::to_string(&report).unwrap_or_default());
     if report.applied + report.deleted + report.files_down > 0 {
         let _ = app.emit("library_changed", ());
+        // Open readers reload the annotations, notes and progress of these books.
+        let _ = app.emit("sync_applied", serde_json::json!({ "book_ids": report.book_ids, "tables": report.tables }));
     }
     let _ = app.emit("sync_status", &report);
     res
 }
+
+/// Ask the background loop to sync soon (it skips when sync is off or one is running).
+#[tauri::command]
+fn sync_kick() { SYNC_KICK.notify_one(); }
 
 #[tauri::command]
 async fn sync_now(app: AppHandle) -> AppResult<cloudsync::SyncReport> {
@@ -1202,23 +1222,48 @@ async fn restore_backup(app: AppHandle, name: String) -> AppResult<()> {
     app.restart();
 }
 
-/// Background: sync every 10 minutes (when enabled) and a daily backup (when enabled).
+/// Background sync (when enabled): shortly after local edits settle (10 s quiet, at most 90 s while they keep
+/// coming), every 2 minutes for other devices' edits, and when kicked. Plus the daily backup (when enabled).
+/// Local edits are noticed through SQLite's change counter, so every write path counts without instrumenting it.
 fn start_sync_loop(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+        let changes = |app: &AppHandle| app.state::<AppState>().db.with(|c| Ok(c.query_row("SELECT total_changes()", [], |r| r.get::<_, i64>(0))?)).unwrap_or(0);
+        let mut synced_at: Option<std::time::Instant> = None;
+        let mut synced_changes = -1i64;
+        let (mut seen, mut last_change, mut dirty_since) = (changes(&app), std::time::Instant::now(), None::<std::time::Instant>);
+        let mut kicked = true; // first pass syncs at startup
         loop {
             let (cfg, last_backup) = {
                 let st = app.state::<AppState>();
                 (sync_config(&st.db), kv_get(&st.db, "last_backup"))
             };
-            if cfg.enabled && cfg.target.is_some() {
-                if let Err(e) = do_sync(&app).await { eprintln!("[Sync] {e}"); }
+            let now = std::time::Instant::now();
+            let tc = changes(&app);
+            if tc != seen { seen = tc; last_change = now; dirty_since.get_or_insert(now); }
+            let dirty = tc != synced_changes;
+            let due = kicked
+                || synced_at.is_none_or(|t| now.duration_since(t).as_secs() >= 120)
+                || (dirty && now.duration_since(last_change).as_secs() >= 10)
+                || dirty_since.is_some_and(|t| now.duration_since(t).as_secs() >= 90);
+            if cfg.enabled && cfg.target.is_some() && due {
+                if let Ok(_guard) = SYNC_LOCK.try_lock() {
+                    if let Err(e) = sync_locked(&app).await { eprintln!("[Sync] {e}"); }
+                    synced_at = Some(std::time::Instant::now());
+                    synced_changes = changes(&app);
+                    seen = synced_changes;
+                    dirty_since = None;
+                }
             }
+            kicked = false;
             let today = chrono::Local::now().date_naive().to_string();
             if cfg.backup_daily && cfg.target.is_some() && last_backup.as_deref() != Some(today.as_str()) {
                 if let Err(e) = backup_now(app.clone()).await { eprintln!("[Backup] {e}"); }
             }
-            tokio::time::sleep(std::time::Duration::from_secs(600)).await;
+            tokio::select! {
+                _ = tokio::time::sleep(std::time::Duration::from_secs(5)) => {}
+                _ = SYNC_KICK.notified() => { kicked = true; }
+            }
         }
     });
 }
@@ -1406,7 +1451,7 @@ pub fn run() {
             list_opds_catalogs, save_opds_catalogs, get_github_config, save_github_config, opds_browse, save_remote_reference,
             enqueue_download, list_downloads, cancel_download, resume_download, clear_downloads, get_download_dir, set_download_dir,
             list_sync_queries, save_sync_query, delete_sync_query, run_sync_query, set_sync_ignored,
-            detailed_stats, list_goals, save_goal, delete_goal, list_schedules, save_schedule, delete_schedule, get_kv, set_kv, test_notification, save_ocr_page, get_ocr_pages, ocr_vision, ocr_vision_languages, tesseract_lang, csl_list_styles, csl_get, tts_voices, tts_install, tts_uninstall, tts_synth, get_sync_config, save_sync_config, set_sync_passphrase, cloud_sign_in, cloud_status, cloud_sign_out, get_integrations, save_koreader, koreader_push, koreader_pull, save_readwise_token, readwise_export, sync_status, sync_now, backup_now, list_backups, restore_backup, get_connector_config, save_connector_config, show_cite_palette, cite_done,
+            detailed_stats, list_goals, save_goal, delete_goal, list_schedules, save_schedule, delete_schedule, get_kv, set_kv, test_notification, save_ocr_page, get_ocr_pages, ocr_vision, ocr_vision_languages, tesseract_lang, csl_list_styles, csl_get, tts_voices, tts_install, tts_uninstall, tts_synth, get_sync_config, save_sync_config, set_sync_passphrase, cloud_sign_in, cloud_status, cloud_sign_out, get_integrations, save_koreader, koreader_push, koreader_pull, save_readwise_token, readwise_export, sync_status, sync_now, sync_kick, backup_now, list_backups, restore_backup, get_connector_config, save_connector_config, show_cite_palette, cite_done,
             card_upsert, cards_due, cards_list, cards_counts, card_review, card_delete,
             llm_get_config, llm_save_config, llm_clear_key, llm_list_models, llm_agent, get_embed_config, save_embed_config, embed_status, embed_test, semantic_search, list_summaries, save_summary,
             delete_summary, range_text, audiobook_start, audiobook_cancel, audiobook_estimate, audiobook_can_encode, stt_models, stt_install, stt_uninstall, stt_transcribe, stt_record_start, stt_record_stop, card_media_save, plans_list, plans_save, plans_delete, llm_chat, llm_cancel, retrieve_passages, unit_text,
