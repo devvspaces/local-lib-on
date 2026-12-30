@@ -1,6 +1,6 @@
 [package]
 name = "local-lib"
-version = "0.1.1"
+version = "0.2.0"
 description = "Local-first book library and professional reader"
 authors = ["local-lib"]
 edition = "2021"
