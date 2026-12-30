@@ -9,7 +9,7 @@ import { useApp } from "@/store/app";
 import { notebookBus } from "@/reader/notebookBus";
 
 /** Markdown note editor with live preview. Accepts dropped annotations; listens to the notebook bus when `listen`. */
-export function NoteEditor({ note, onChange, listen = false, bookTitle }: { note: Note; onChange: (n: Note) => void; listen?: boolean; bookTitle?: string }) {
+export function NoteEditor({ note, onChange, listen = false, bookTitle, tabKey }: { note: Note; onChange: (n: Note) => void; listen?: boolean; bookTitle?: string; tabKey?: string }) {
   const [mode, setMode] = useState<"edit" | "split" | "preview">("split");
   const [body, setBody] = useState(note.body);
   const [title, setTitle] = useState(note.title);
@@ -45,7 +45,7 @@ export function NoteEditor({ note, onChange, listen = false, bookTitle }: { note
   };
   const insertRef = useRef(insert);
   insertRef.current = insert;
-  useEffect(() => (listen ? notebookBus.on((e) => e.type === "insert" && insertRef.current(e.markdown)) : undefined), [listen]);
+  useEffect(() => (listen ? notebookBus.on((e) => e.type === "insert" && insertRef.current(e.markdown), { bookId: note.book_id ?? null, tabKey }) : undefined), [listen, note.book_id, tabKey]);
 
   const onPreviewClick = async (e: React.MouseEvent) => {
     const a = (e.target as HTMLElement).closest("a");

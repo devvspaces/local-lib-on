@@ -545,7 +545,7 @@ export const PdfReader = forwardRef<PdfEngineHandle, EngineProps & { selectedAnn
           const n = doc.numPages;
           props.onLocation({ locator: { page }, percent: n > 1 ? (page - 1) / (n - 1) : 1, label: `${page} / ${n} · reflow`, page, pageCount: n });
         }}
-        registerJump={(fn) => (reflowJump.current = fn)}
+        registerJump={(fn) => { reflowJump.current = fn; }}
         onSelection={props.onSelection}
         query={query}
       />
@@ -607,6 +607,7 @@ export const PdfReader = forwardRef<PdfEngineHandle, EngineProps & { selectedAnn
       {area && doc && (
         <AreaPopover
           doc={doc}
+          bookId={props.bookId}
           ev={area.ev}
           mode={area.mode}
           onClose={() => setArea(null)}

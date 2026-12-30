@@ -3,7 +3,7 @@ import { runTask, useTasks } from "@/lib/tasks";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { BookOpenText, Bookmark as BookmarkIcon, Highlighter, ImageIcon, List, Search, X } from "lucide-react";
 import { api, primaryFile, type Annotation, type Book, type Bookmark, type Progress, type ReaderSettings } from "@/lib/api";
-import { useApp, type ReaderTab } from "@/store/app";
+import { useApp, type ReaderTab, type SidePaneState } from "@/store/app";
 import { cn } from "@/lib/utils";
 import { toast, toastAction, toastError } from "@/components/ui/toast";
 import { invoke } from "@tauri-apps/api/core";
@@ -33,7 +33,7 @@ import { VoiceAnswerCard } from "./VoiceAnswerCard";
 
 type LeftTab = "contents" | "thumbs" | "annotations" | "bookmarks" | "search";
 
-export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; active: boolean; compact?: boolean }) {
+export function BookReader({ tab, active, compact = false, parentKey }: { tab: ReaderTab; active: boolean; compact?: boolean; /** for the side reader: the tab it sits in */ parentKey?: string }) {
   const [book, setBook] = useState<Book | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
@@ -56,8 +56,10 @@ export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; a
   const [docMeta, setDocMeta] = useState<Record<string, unknown>>({});
   const [error, setError] = useState<string | null>(null);
   const engine = useRef<EngineHandle | null>(null);
-  const { sidePane: globalPane, setSidePane, bumpLibrary, focusedReader, setFocusedReader } = useApp();
-  const sidePane = compact ? null : globalPane; // the side reader never nests another pane
+  const { setSidePane: setPaneFor, bumpLibrary, focusedReader, setFocusedReader } = useApp();
+  const ownPane = useApp((s) => s.sidePanes[tab.key] ?? null);
+  const sidePane = compact ? null : ownPane; // the side reader never nests another pane
+  const setSidePane = (p: SidePaneState | null) => { if (!compact) setPaneFor(tab.key, p); };
   const myKey = compact ? "side" : tab.key;
   const hasFocus = focusedReader === myKey || (!compact && focusedReader !== "side");
   const lastPage = useRef<number | null>(null);
@@ -134,9 +136,13 @@ export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; a
     if ("page" in a.anchor) engine.current?.goTo({ page: a.anchor.page });
     else engine.current?.goTo({ cfi: a.anchor.cfi });
   };
-  const toNotebook = (md: string) => {
-    if (sidePane?.kind !== "notebook") setSidePane({ kind: "notebook", bookId: book?.id });
-    setTimeout(() => notebookBus.emit({ type: "insert", markdown: md }), sidePane?.kind === "notebook" ? 0 : 400);
+  const toNotebook = async (md: string) => {
+    if (!book) return;
+    try {
+      // Saved first (live into an open editor, otherwise to the database), then the pane shows it.
+      await notebookBus.send({ markdown: md, bookId: book.id, tabKey: tab.key }, `Notes — ${book.title}`);
+      if (!compact && sidePane?.kind !== "notebook") setSidePane({ kind: "notebook", bookId: book.id });
+    } catch (e) { toastError("Could not add to notebook", e); }
   };
 
   // ── Bookmarks ──
@@ -339,16 +345,16 @@ export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; a
   }, [session, compact, tab.key]);
 
   // Side reader follows the main reader when linked.
-  const linked = useApp((s) => s.sidePane?.linked);
+  const linked = useApp((s) => (parentKey ? s.sidePanes[parentKey]?.linked : false));
   useEffect(() => {
     if (!compact || !linked) return;
     return linkBus.on((e) => {
-      if (e.delta === 0) return;
+      if (e.delta === 0 || (parentKey && e.source !== parentKey)) return;
       if (e.delta === 1) engine.current?.next();
       else if (e.delta === -1) engine.current?.prev();
       else if (loc?.page) engine.current?.goTo({ page: Math.max(1, loc.page + e.delta) });
     });
-  }, [compact, linked, loc?.page]);
+  }, [compact, linked, loc?.page, parentKey]);
   const onAnnotationClick = useCallback((a: Annotation, rect: DOMRect) => { setSelectedAnn(a.id); setEditing({ ann: a, rect }); }, []);
   const onError = useCallback((e: unknown) => setError(String(e)), []);
 
@@ -389,7 +395,7 @@ export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; a
         onVoiceAsk={() => (useVoiceAsk.getState().phase === "listening" ? finishVoiceAsk() : startVoiceAsk(book, currentUnit()))}
         isPdf={isPdf} settings={settings} onSettings={updateSettings} tool={tool} setTool={setTool} annoBar={annoBar} setAnnoBar={setAnnoBar}
         leftOpen={leftOpen} toggleLeft={() => setLeftOpen(!leftOpen)}
-        pane={sidePane?.kind ?? null} setPane={(k) => setSidePane(k ? { ...(globalPane ?? {}), kind: k, bookId: book.id } : null)}
+        pane={sidePane?.kind ?? null} setPane={(k) => setSidePane(k ? { ...(sidePane ?? {}), kind: k, bookId: book.id } : null)}
         label={loc?.label ?? ""} page={loc?.page} pageCount={loc?.pageCount}
         onPage={(p) => engine.current?.goTo({ page: p })} onPrev={() => engine.current?.prev()} onNext={() => engine.current?.next()}
         onFind={() => { setLeftOpen(true); setLeftTab("search"); }}
@@ -482,7 +488,7 @@ export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; a
                     <button onClick={() => setSidePane(null)} className="ml-auto rounded p-0.5 hover:bg-secondary cursor-pointer" aria-label="Close split view"><X className="h-3.5 w-3.5" /></button>
                   </div>
                   <div className="min-h-0 flex-1">
-                    <SidePane pane={sidePane} book={book} currentLoc={loc?.page ? `p${loc.page}` : null} annotations={annotations} onGoAnnotation={goAnnotation} onEditAnnotation={(a, r) => setEditing({ ann: a, rect: r })} onDeleteAnnotation={deleteAnnotation} />
+                    <SidePane tabKey={tab.key} pane={sidePane} book={book} currentLoc={loc?.page ? `p${loc.page}` : null} annotations={annotations} onGoAnnotation={goAnnotation} onEditAnnotation={(a, r) => setEditing({ ann: a, rect: r })} onDeleteAnnotation={deleteAnnotation} />
                   </div>
                 </div>
               </Panel>
@@ -504,8 +510,8 @@ export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; a
             if (withNote && saved) setEditing({ ann: saved, rect: selection.rect });
           }}
           onReadAloud={() => { onTts("play"); setSelection(null); }}
-          onAsk={(prompt) => { setSidePane({ ...(globalPane ?? {}), kind: "assistant", bookId: book.id, ask: { prompt, selection: selection.text, nonce: Date.now() } }); setSelection(null); }}
-          onLookup={(w) => { setSidePane({ ...(globalPane ?? {}), kind: "lookup", lookup: w }); setSelection(null); }}
+          onAsk={(prompt) => { setSidePane({ ...(sidePane ?? {}), kind: "assistant", bookId: book.id, ask: { prompt, selection: selection.text, nonce: Date.now() } }); setSelection(null); }}
+          onLookup={(w) => { setSidePane({ ...(sidePane ?? {}), kind: "lookup", lookup: w }); setSelection(null); }}
           onSearch={(q) => { setSearchSeed(q); setLeftOpen(true); setLeftTab("search"); setSelection(null); }}
           onNotebook={() => {
             const md = `> ${selection.text.replace(/\n/g, "\n> ")}\n> — *${book.title}*${selection.pageLabel ? `, p. ${selection.pageLabel}` : ""}\n`;
@@ -526,7 +532,7 @@ export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; a
         />
       )}
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} books={[book]} />
-      {active && <VoiceAnswerCard book={book} onContinue={(q) => setSidePane({ ...(globalPane ?? {}), kind: "assistant", bookId: book.id, ask: { prompt: q, nonce: Date.now() } })} />}
+      {active && <VoiceAnswerCard book={book} onContinue={(q) => setSidePane({ ...(sidePane ?? {}), kind: "assistant", bookId: book.id, ask: { prompt: q, nonce: Date.now() } })} />}
       {audioChapters && <AudiobookDialog open onClose={() => setAudioChapters(null)} book={book} chapters={audioChapters} current={loc?.sectionLabel} />}
       <DocInfoDialog open={infoOpen} onClose={() => setInfoOpen(false)} book={book} meta={docMeta} pageCount={loc?.pageCount} />
     </div>
