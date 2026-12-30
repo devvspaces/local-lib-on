@@ -5,7 +5,7 @@ import { LibraryList } from "./LibraryList";
 import { MobileReader } from "./MobileReader";
 import { ReviewScreen } from "./ReviewScreen";
 import { SettingsScreen } from "./SettingsScreen";
-import { syncNow } from "../sync/run";
+import { startAutoSync, syncNow } from "../sync/run";
 import { persist } from "../store/db";
 import { mobileCards } from "../webCards";
 import { useDataVersion } from "../store/db";
@@ -18,17 +18,8 @@ export function MobileApp() {
   useDataVersion((s) => s.v);
   const due = (() => { const c = mobileCards.counts(); return c.due + c.new; })();
 
-  // Push changes when the app is switched away; pull when it comes back.
-  useEffect(() => {
-    let last = Date.now();
-    const vis = () => {
-      if (document.hidden) { void persist().then(() => syncNow()); }
-      else if (Date.now() - last > 60_000) { last = Date.now(); void syncNow(); }
-    };
-    document.addEventListener("visibilitychange", vis);
-    window.addEventListener("pagehide", vis);
-    return () => { document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", vis); };
-  }, []);
+  // Sync on its own: after edits, when the app comes back, when the network returns, every 2 minutes.
+  useEffect(() => startAutoSync(), []);
 
   if (reading !== null) return <MobileReader bookId={reading} onClose={() => { setReading(null); void persist().then(() => syncNow()); }} />;
 

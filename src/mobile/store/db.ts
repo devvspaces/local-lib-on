@@ -3,6 +3,7 @@
 import { openDB, type IDBPDatabase } from "idb";
 import { create } from "zustand";
 import { emptyData, TABLES, type Data, type Table } from "../sync/types";
+import { emptyMirror, MTABLES, type Mirror, type MTable } from "../sync/crdt";
 
 let dbp: Promise<IDBPDatabase> | null = null;
 const idb = () => (dbp ??= openDB("local-lib-mobile", 1, {
@@ -30,8 +31,18 @@ export async function loadData() {
 const dirty = new Set<Table>();
 let timer: number | undefined;
 
-/** Mark tables changed: re-render now, write to IndexedDB shortly after. */
+const localListeners = new Set<() => void>();
+/** Called after the user changes something (not after a sync writes): drives the debounced auto-sync. */
+export const onLocalChange = (f: () => void) => { localListeners.add(f); return () => { localListeners.delete(f); }; };
+
+/** Mark tables changed by the user: re-render now, write to IndexedDB shortly after, sync soon. */
 export function touch(...tables: Table[]) {
+  touchSynced(...tables);
+  localListeners.forEach((f) => f());
+}
+
+/** Mark tables changed by a sync (no new sync is scheduled for it). */
+export function touchSynced(...tables: Table[]) {
   for (const t of tables.length ? tables : TABLES) dirty.add(t);
   useDataVersion.setState((s) => ({ v: s.v + 1 }));
   window.clearTimeout(timer);
@@ -52,6 +63,22 @@ export const kv = {
   get: async <T>(k: string) => (await (await idb()).get("kv", k)) as T | undefined,
   set: async (k: string, v: unknown) => { await (await idb()).put("kv", v, k); },
   del: async (k: string) => { await (await idb()).delete("kv", k); },
+};
+
+/** The sync mirror (sync/crdt.ts), one IndexedDB entry per table so a sync rewrites only what changed. */
+export const mirrorStore = {
+  load: async (): Promise<Mirror | null> => {
+    const db = await idb();
+    if (!(await db.get("kv", "mirror:books"))) return null;
+    const m = emptyMirror();
+    for (const t of MTABLES) m[t] = ((await db.get("kv", `mirror:${t}`)) as Mirror[typeof t] | undefined) ?? {};
+    return m;
+  },
+  save: async (m: Mirror, tables: readonly MTable[] = MTABLES) => {
+    const tx = (await idb()).transaction("kv", "readwrite");
+    for (const t of tables) tx.store.put(m[t], `mirror:${t}`);
+    await tx.done;
+  },
 };
 
 export const files = {

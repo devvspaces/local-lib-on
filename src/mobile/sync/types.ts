@@ -1,4 +1,4 @@
-// The on-the-wire sync format, shared with the desktop app (src-tauri/src/cloudsync.rs).
+// The phone's tables and the row shape shared with the desktop app (src-tauri/src/cloudsync.rs).
 // Rows keep exactly the shape `cloudsync::export` writes: JSON-valued columns (authors, files, tags,
 // anchor, locator, fsrs…) are JSON *strings*, booleans are 0/1 integers, times are ISO-8601 UTC with ms.
 
@@ -31,13 +31,15 @@ export interface Data {
   cards: Record<string, Row>;        // id
   plans: Record<string, Row>;        // id
   reviews: Record<string, Row>;      // card_id + "|" + reviewed_at
+  chats: Record<string, Row>;        // book_uid: research chats from the desktop
+  /** v1 deletions, kept only until the first v2 sync folds them into the mirror. */
   tombstones: Record<string, Row>;   // tbl + "|" + key
 }
 
-export const TABLES = ["books", "collections", "annotations", "bookmarks", "notes", "progress", "cards", "plans", "reviews", "tombstones"] as const;
+export const TABLES = ["books", "collections", "annotations", "bookmarks", "notes", "progress", "cards", "plans", "reviews", "chats", "tombstones"] as const;
 export type Table = (typeof TABLES)[number];
 
-export const emptyData = (): Data => ({ books: {}, collections: {}, annotations: {}, bookmarks: {}, notes: {}, progress: {}, cards: {}, plans: {}, reviews: {}, tombstones: {} });
+export const emptyData = (): Data => ({ books: {}, collections: {}, annotations: {}, bookmarks: {}, notes: {}, progress: {}, cards: {}, plans: {}, reviews: {}, chats: {}, tombstones: {} });
 
 export interface SyncReport {
   pulled_devices: number;

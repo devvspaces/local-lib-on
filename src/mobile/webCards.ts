@@ -5,7 +5,7 @@ import { NEW_PER_DAY, cardFromAnnotation, type OcclusionMedia, type StoredCard }
 import type { Annotation } from "@/lib/api";
 import { data, touch } from "./store/db";
 import { idOf, uidOf } from "./webApi";
-import { recordDelete } from "./sync/merge";
+import { recordDelete } from "./sync/local";
 import { now, parseJson, reviewKey, str, type Row } from "./sync/types";
 
 const scheduler = fsrs({ enable_fuzz: true, request_retention: 0.9 });
@@ -93,7 +93,7 @@ export const mobileCards = {
     touch("cards");
     return id;
   },
-  remove(id: string) { recordDelete(data, "cards", id); touch("cards", "reviews", "tombstones"); },
+  remove(id: string) { recordDelete(data, "cards", id); touch("cards", "reviews"); },
 };
 export { Rating };
 export type { Grade };

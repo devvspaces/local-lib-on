@@ -1,15 +1,17 @@
-// One sync pass, mirroring `cloudsync::run`: pull the other devices' state, merge, fetch card images, push ours.
-// Book files are fetched on demand (downloadBook), never uploaded from the phone.
+// One sync pass, like `cloudsync::run`: pull the other devices' state, merge it with this phone's edits (sync v2,
+// see crdt.ts), fetch card images and covers, push ours. Book files are fetched on demand (downloadBook), never
+// uploaded from the phone. `startAutoSync` runs it after edits, when the app comes back, every 2 min and online.
 import { create } from "zustand";
-import { data, files, kv, media, persist, touch } from "../store/db";
+import { data, files, kv, media, mirrorStore, onLocalChange, persist, touchSynced } from "../store/db";
 import { Dropbox } from "./dropbox";
 import { OneDrive } from "./onedrive";
 import { WebDav, type WebdavConfig } from "./webdav";
 import { SignInExpired, type OAuthProvider, type TokenStore, type Tokens } from "./oauth";
 import { PROVIDER_NAMES, type ProviderKind, type Remote } from "./remote";
 import { isSealed, open, seal, unlock, type CryptoHeader, type Key } from "./crypto";
-import { exportState, merge } from "./merge";
-import { now, parseJson, type State, type SyncReport } from "./types";
+import { emptyMirror, Hlc, type StateV2 } from "./crdt";
+import { publishState, syncLocal } from "./local";
+import { now, parseJson, type SyncReport } from "./types";
 
 export interface MobileConfig {
   provider: ProviderKind;
@@ -148,6 +150,11 @@ export function syncNow(): Promise<SyncReport | null> {
   return (inflight ??= runSync().finally(() => { inflight = null; }));
 }
 
+/** Rows changed by the last syncs, per book uid, so an open reader can reload just what it shows. */
+export const useSyncApplied = create<{ n: number; bookUids: Set<string> }>(() => ({ n: 0, bookUids: new Set() }));
+
+const dec = new TextDecoder(), enc = new TextEncoder();
+
 async function runSync(): Promise<SyncReport | null> {
   if (!(await isConnected())) return null;
   useSync.setState({ running: true, error: null });
@@ -156,25 +163,41 @@ async function runSync(): Promise<SyncReport | null> {
     const store = await openStore();
     const me = await deviceId();
     const cursors = (await kv.get<Record<string, string>>("cursors")) ?? {};
+    const saved = await mirrorStore.load();
+    const migrating = !saved;
 
-    // Pull first so our push already contains merged state.
+    // Pull: a device's few-byte clock file says whether its state changed since we last merged it.
+    const remotes: StateV2[] = [];
+    const seen: Record<string, string> = {};
     for (const dev of await store.list("sync/devices")) {
       if (dev === me) continue;
+      const cb = await store.get(`sync/devices/${dev}/clock`);
+      const clock = cb ? dec.decode(cb).trim() : null;
+      if (!migrating && clock && clock === cursors[dev]) continue;
       const bytes = await store.get(`sync/devices/${dev}/state.json`);
       if (!bytes) continue;
-      let st: State;
-      try { st = JSON.parse(new TextDecoder().decode(bytes)); } catch { continue; }
-      const since = cursors[dev] ?? null;
-      if (since && st.exported_at <= since) continue;
-      merge(data, st, since, report);
-      cursors[dev] = st.exported_at;
-      report.pulled_devices++;
+      let st: StateV2;
+      try { st = JSON.parse(dec.decode(bytes)); } catch { continue; }
+      const mark = clock ?? st.exported_at;
+      if (!migrating && mark === cursors[dev]) continue;
+      remotes.push(st);
+      seen[dev] = mark;
     }
-    touch();
-    await persist();
-    await kv.set("cursors", cursors);
+    report.pulled_devices = remotes.length;
 
-    // Card images (image occlusion): small, content-addressed under sync/media/.
+    await persist(); // edits still waiting to be written are part of what we stamp
+    const m = saved ?? emptyMirror();
+    const hlc = Hlc.parse(me, await kv.get<string>("hlc"));
+    const res = syncLocal(data, m, hlc, me, remotes, migrating);
+    report.applied = res.applied; report.deleted = res.deleted; report.conflicts = res.conflicts;
+    if (res.changed.size || migrating) touchSynced();
+    await persist();
+    if (res.modified) await mirrorStore.save(m);
+    const clock = hlc.last;
+    await kv.set("hlc", clock);
+    if (res.bookUids.size) useSyncApplied.setState((s) => ({ n: s.n + 1, bookUids: res.bookUids }));
+
+    // Card images (image occlusion) and covers: small, content-addressed under sync/media/.
     const want = new Set(Object.values(data.cards).map((c) => parseJson<{ image?: string } | null>(c.media, null)?.image).filter((n): n is string => !!n && /^[0-9a-f]{64}\.png$/.test(n)));
     const have = new Set(await media.keys());
     for (const name of want) {
@@ -182,10 +205,23 @@ async function runSync(): Promise<SyncReport | null> {
       const b = await store.get(`sync/media/${name}`);
       if (b) await media.put(name, new Blob([b as BlobPart], { type: "image/png" }));
     }
+    const covers = new Set(Object.values(data.books).map((b) => b.cover).filter((h): h is string => typeof h === "string" && /^[0-9a-f]{64}$/.test(h)));
+    let gotCover = false;
+    for (const h of covers) {
+      if (have.has(`cover:${h}`)) continue;
+      const b = await store.get(`sync/media/covers/${h}.jpg`);
+      if (b) { await media.put(`cover:${h}`, new Blob([b as BlobPart], { type: "image/jpeg" })); gotCover = true; report.files_down++; }
+    }
+    if (gotCover) touchSynced("books");
 
-    const cfg = await getConfig();
-    const st = exportState(data, me, cfg.deviceName);
-    await store.put(`sync/devices/${me}/state.json`, new TextEncoder().encode(JSON.stringify(st)));
+    // Push only when this phone's mirror moved since its last push.
+    if (clock !== (await kv.get<string>("pushed")) || migrating) {
+      const cfg = await getConfig();
+      await store.put(`sync/devices/${me}/state.json`, enc.encode(JSON.stringify(publishState(me, cfg.deviceName, m, clock))));
+      await store.put(`sync/devices/${me}/clock`, enc.encode(clock));
+      await kv.set("pushed", clock);
+    }
+    await kv.set("cursors", { ...cursors, ...seen });
     await kv.set("last-sync", report);
     useSync.setState({ running: false, last: report, needsPassphrase: false, needsSignIn: false });
     return report;
@@ -195,6 +231,34 @@ async function runSync(): Promise<SyncReport | null> {
     report.error = msg;
     return report;
   }
+}
+
+/**
+ * Sync without being asked: 8 s after the last edit (at most 60 s while edits keep coming), when the app comes back
+ * to the screen or the network returns, and every 2 minutes while open. Returns a stop function.
+ */
+export function startAutoSync(): () => void {
+  let debounce: number | undefined, firstEdit = 0;
+  const run = () => { window.clearTimeout(debounce); firstEdit = 0; if (navigator.onLine !== false) void syncNow(); };
+  const offEdit = onLocalChange(() => {
+    const t = Date.now();
+    firstEdit ||= t;
+    window.clearTimeout(debounce);
+    debounce = window.setTimeout(run, t - firstEdit > 60_000 ? 0 : 8_000);
+  });
+  const vis = () => { if (document.hidden) { if (firstEdit) void persist().then(run); } else run(); };
+  document.addEventListener("visibilitychange", vis);
+  window.addEventListener("pagehide", vis);
+  window.addEventListener("online", run);
+  const iv = window.setInterval(() => { if (!document.hidden) run(); }, 120_000);
+  return () => { offEdit(); window.clearTimeout(debounce); window.clearInterval(iv); document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", vis); window.removeEventListener("online", run); };
+}
+
+/** A synced cover as a blob URL (null until it has arrived). */
+export async function coverBlobUrl(hash: string | null | undefined) {
+  if (!hash) return null;
+  const b = await media.get(`cover:${hash}`);
+  return b ? URL.createObjectURL(b) : null;
 }
 
 /** File of a book this phone can open, best format first. */

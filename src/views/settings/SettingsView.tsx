@@ -581,7 +581,7 @@ function SyncSection() {
           <span className="w-24 text-muted-foreground">This device</span>
           <input defaultValue={c.device_name} onBlur={(e) => save({ ...c, device_name: e.target.value || "This Mac" })} className={`${field} w-48`} />
         </div>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={c.enabled} disabled={!c.target} onChange={(e) => save({ ...c, enabled: e.target.checked })} /> Sync automatically (on launch and every 10 minutes)</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={c.enabled} disabled={!c.target} onChange={(e) => save({ ...c, enabled: e.target.checked })} /> Sync automatically (after changes, on focus and every 2 minutes)</label>
         <EncryptionRow config={c} onDone={async () => setC(await syncApi.get())} />
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.sync_files} onChange={(e) => save({ ...c, sync_files: e.target.checked })} /> <span>Also sync book files <span className="text-muted-foreground">(each file is stored once by content; other devices download books they don't have into their Downloads folder)</span></span></label>
         <div className="flex flex-wrap items-center gap-2">

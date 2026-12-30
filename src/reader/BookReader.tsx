@@ -6,6 +6,7 @@ import { api, primaryFile, type Annotation, type Book, type Bookmark, type Progr
 import { useApp, type ReaderTab } from "@/store/app";
 import { cn } from "@/lib/utils";
 import { toast, toastAction, toastError } from "@/components/ui/toast";
+import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { PdfReader, type PdfEngineHandle } from "./pdf/PdfReader";
 import { FoliateReader, type FoliateHandle } from "./foliate/FoliateReader";
@@ -89,6 +90,26 @@ export function BookReader({ tab, active, compact = false }: { tab: ReaderTab; a
       .catch((e) => setError(String(e)));
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab.bookId]);
+
+  // Another device's edits to this book arrived by sync: show them without reopening. Its reading position is
+  // offered, never forced (jumping while you read would be worse than a stale page).
+  const locRef = useRef(loc);
+  locRef.current = loc;
+  useEffect(() => {
+    let un: (() => void) | undefined, dead = false;
+    listen<{ book_ids?: number[] }>("sync_applied", async (e) => {
+      if (!e.payload.book_ids?.includes(tab.bookId)) return;
+      const [a, bm, p] = await Promise.all([api.listAnnotations(tab.bookId), api.listBookmarks(tab.bookId), api.getProgress(tab.bookId)]).catch(() => [null, null, null] as const);
+      if (dead || !a || !bm || !p) return;
+      setAnnotations(a); setBookmarks(bm);
+      const here = locRef.current;
+      if (here && p.locator && Math.abs(p.percent - here.percent) > 0.01) {
+        const where = "page" in p.locator && p.locator.page ? `page ${p.locator.page}` : `${Math.round(p.percent * 100)}%`;
+        toastAction("Continue where you left off?", `Another device is at ${where}.`, { label: "Go there", onClick: () => engine.current?.goTo({ locator: p.locator! }) });
+      }
+    }).then((f) => (dead ? f() : (un = f)));
+    return () => { dead = true; un?.(); };
   }, [tab.bookId]);
 
   const file = book ? primaryFile(book) : undefined;

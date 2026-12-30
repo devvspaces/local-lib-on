@@ -6,11 +6,11 @@ import { PdfReader } from "@/reader/pdf/PdfReader";
 import { FoliateReader, type FoliateHandle } from "@/reader/foliate/FoliateReader";
 import { useReaderSession } from "@/reader/useReaderSession";
 import type { EngineHandle, LocationInfo, SelectionInfo, TocItem, ToolMode } from "@/reader/types";
-import { toast } from "@/components/ui/toast";
+import { toast, toastAction } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { registerFile } from "../fileUrls";
 import { media } from "../store/db";
-import { downloadBook } from "../sync/run";
+import { downloadBook, useSyncApplied } from "../sync/run";
 import { uidOf } from "../webApi";
 import { AnnotationSheet, AppearanceSheet, ContentsSheet, MarksSheet, SelectionBar } from "./ReaderSheets";
 
@@ -64,6 +64,26 @@ export function MobileReader({ bookId, onClose }: { bookId: number; onClose: () 
     })();
     return () => { alive = false; };
   }, [bookId, uid]);
+
+  // A sync brought edits to this book from another device: show them without reopening. Its reading position is
+  // offered, never forced.
+  const applied = useSyncApplied((s) => s.n);
+  const locRef = useRef(loc);
+  locRef.current = loc;
+  useEffect(() => {
+    if (!applied || !useSyncApplied.getState().bookUids.has(uid)) return;
+    let alive = true;
+    Promise.all([api.listAnnotations(bookId), api.listBookmarks(bookId), api.getProgress(bookId)]).then(([a, bm, p]) => {
+      if (!alive) return;
+      setAnnotations(a); setBookmarks(bm);
+      const here = locRef.current;
+      if (here && p.locator && Math.abs(p.percent - here.percent) > 0.01) {
+        const where = "page" in p.locator && p.locator.page ? `page ${p.locator.page}` : `${Math.round(p.percent * 100)}%`;
+        toastAction("Continue where you left off?", `Another device is at ${where}.`, { label: "Go there", onClick: () => engine.current?.goTo({ locator: p.locator! }) });
+      }
+    });
+    return () => { alive = false; };
+  }, [applied, bookId, uid]);
 
   const file = book ? primaryFile(book) : undefined;
   const isPdf = file?.format === "pdf";

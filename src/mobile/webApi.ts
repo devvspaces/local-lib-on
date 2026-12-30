@@ -3,7 +3,7 @@
 import { primaryFile as primaryFileReal } from "../lib/api";
 import type { Annotation, Book, BookFile, BookFormat, Bookmark, LibraryFilter, Note, Progress } from "../lib/api";
 import { data, touch } from "./store/db";
-import { recordDelete } from "./sync/merge";
+import { recordDelete } from "./sync/local";
 import { now, parseJson, str, type Row } from "./sync/types";
 export type * from "../lib/api";
 export { fileUrl } from "./fileUrls";
@@ -166,7 +166,7 @@ export const api = {
     touch("annotations");
     return toAnnotation(data.annotations[id]);
   },
-  async deleteAnnotation(id: string) { recordDelete(data, "annotations", id); touch("annotations", "tombstones"); },
+  async deleteAnnotation(id: string) { recordDelete(data, "annotations", id); touch("annotations"); },
 
   async listBookmarks(bookId: number) {
     const uid = uidOf(bookId);
@@ -180,7 +180,7 @@ export const api = {
     touch("bookmarks");
     return id;
   },
-  async deleteBookmark(id: string) { recordDelete(data, "bookmarks", id); touch("bookmarks", "tombstones"); },
+  async deleteBookmark(id: string) { recordDelete(data, "bookmarks", id); touch("bookmarks"); },
 
   async listNotes(bookId: number | null, all = false) {
     const uid = bookId === null ? null : uidOf(bookId);
@@ -194,7 +194,7 @@ export const api = {
     touch("notes");
     return toNote(data.notes[id]);
   },
-  async deleteNote(id: string) { recordDelete(data, "notes", id); touch("notes", "tombstones"); },
+  async deleteNote(id: string) { recordDelete(data, "notes", id); touch("notes"); },
 };
 
 export const coverUrl = (_b: Pick<Book, "cover_path" | "added_at">) => null;

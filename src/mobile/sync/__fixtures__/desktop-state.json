@@ -1,12 +1,12 @@
 {
-  "device_id": "922655cd4d38",
+  "device_id": "35f548f5122c",
   "device_name": "Test Mac",
-  "exported_at": "2026-12-28T15:22:09.841Z",
+  "exported_at": "2026-12-30T11:40:04.218Z",
   "books": [
     {
-      "added_at": "2026-12-28T15:22:09.837Z",
+      "added_at": "2026-12-30T11:40:04.189Z",
       "authors": "[\"Ada Lovelace\"]",
-      "collections": "[\"30afca084262a4bf9f621a2f6de992cf\"]",
+      "collections": "[\"5c20c2c4c0fc4107604ee136101f5416\"]",
       "description": null,
       "doi": null,
       "edition": null,
@@ -27,8 +27,8 @@
       "subtitle": null,
       "tags": "[]",
       "title": "Shared Book",
-      "uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
-      "updated_at": "2026-12-28T15:22:09.838Z",
+      "uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "updated_at": "2026-12-30T11:40:04.190Z",
       "year": 2020
     }
   ],
@@ -37,30 +37,30 @@
       "name": "Reading list",
       "parent_uid": null,
       "sort": 0,
-      "uid": "30afca084262a4bf9f621a2f6de992cf",
-      "updated_at": "2026-12-28T15:22:09.838Z"
+      "uid": "5c20c2c4c0fc4107604ee136101f5416",
+      "updated_at": "2026-12-30T11:40:04.190Z"
     }
   ],
   "annotations": [
     {
       "anchor": "{\"cfi\":\"epubcfi(/6/4!/4/2,/1:0,/1:10)\"}",
-      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
       "color": "#ffd400",
       "comment": "from desktop",
-      "created_at": "2026-12-28T15:22:09.838Z",
+      "created_at": "2026-12-30T11:40:04.191Z",
       "id": "ann-1",
       "kind": "highlight",
       "page_label": null,
       "style": null,
       "tags": "[]",
       "text": "t",
-      "updated_at": "2026-12-28T15:22:09.838Z"
+      "updated_at": "2026-12-30T11:40:04.191Z"
     }
   ],
   "bookmarks": [
     {
-      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
-      "created_at": "2026-12-28T15:22:09.839Z",
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "created_at": "2026-12-30T11:40:04.194Z",
       "id": "bm-1",
       "label": "Chapter 2",
       "locator": "{\"cfi\":\"epubcfi(/6/8)\"}",
@@ -70,28 +70,28 @@
   "notes": [
     {
       "body": "desktop body",
-      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
-      "created_at": "2026-12-28T15:22:09.839Z",
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "created_at": "2026-12-30T11:40:04.194Z",
       "id": "note-1",
       "title": "Thoughts",
-      "updated_at": "2026-12-28T15:22:09.839Z"
+      "updated_at": "2026-12-30T11:40:04.194Z"
     }
   ],
   "progress": [
     {
-      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
       "locator": "{\"cfi\":\"epubcfi(/6/10)\"}",
       "percent": 0.42,
       "settings": null,
-      "updated_at": "2026-12-28T15:22:09.841Z"
+      "updated_at": "2026-12-30T11:40:04.202Z"
     }
   ],
   "cards": [
     {
       "annotation_id": "ann-1",
       "back": "Ada",
-      "book_uid": "a015b7b6fb1735113f9dd33fb7f4d0a6",
-      "created_at": "2026-12-28T15:22:09.841Z",
+      "book_uid": "b6064ebc7ce9767027587bc221ff15c4",
+      "created_at": "2026-12-30T11:40:04.202Z",
       "due": "2026-01-01T00:00:00.000Z",
       "front": "Who wrote it?",
       "fsrs": "{}",
@@ -100,7 +100,7 @@
       "kind": "basic",
       "media": null,
       "suspended": 0,
-      "updated_at": "2026-12-28T15:22:09.841Z"
+      "updated_at": "2026-12-30T11:40:04.202Z"
     }
   ],
   "reviews": [
@@ -113,7 +113,7 @@
   ],
   "tombstones": [
     {
-      "deleted_at": "2026-12-28T15:22:09.841Z",
+      "deleted_at": "2026-12-30T11:40:04.202Z",
       "key": "ann-gone",
       "tbl": "annotations"
     }
