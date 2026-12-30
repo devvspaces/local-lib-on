@@ -21,7 +21,7 @@ A study plan spreads books over the days you have.
 
 You get a daily assignment that follows the chapters, with **review days** built in. **Today's** assignment appears on the Reading screen and on the library home. Missed a day? It rolls forward, and the plan adjusts.
 
-Plans sync to your other devices.
+Plans sync to your other devices. On the [phone app](/phone/using#study-plans), today's session shows at the top of the library and each book shows its schedule.
 
 ## Reminders
 

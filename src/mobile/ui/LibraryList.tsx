@@ -5,11 +5,13 @@ import { api, type Book } from "@/lib/api";
 import { files, useDataVersion } from "../store/db";
 import { bookFile, getConfig, isConnected, providerName, syncNow, useSync } from "../sync/run";
 import { Cover } from "./Cover";
+import { InstallBanner } from "./InstallBanner";
+import { TodayCard } from "./TodayCard";
 import { uidOf } from "../webApi";
 
 type Filter = "all" | "reading" | "unread" | "finished";
 
-export function LibraryList({ onOpen, onSettings }: { onOpen: (id: number) => void; onSettings: () => void }) {
+export function LibraryList({ onOpen, onSettings }: { onOpen: (id: number, at?: { page?: number; section?: number }) => void; onSettings: () => void }) {
   const v = useDataVersion((s) => s.v);
   const sync = useSync();
   const [q, setQ] = useState("");
@@ -52,6 +54,8 @@ export function LibraryList({ onOpen, onSettings }: { onOpen: (id: number) => vo
       )}
 
       <div className="mobile-scroll min-h-0 flex-1">
+        <InstallBanner />
+        {!q && filter === "all" && <TodayCard onOpen={onOpen} />}
         {signedIn === false ? (
           <div className="flex flex-col items-center gap-3 p-8 text-center">
             <p className="font-medium">Connect your library</p>

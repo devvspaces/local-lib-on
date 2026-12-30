@@ -1,6 +1,6 @@
 // Phone reader: the desktop's pdf.js / foliate engines in a touch shell (top bar, bottom sheets).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bookmark as BookmarkIcon, BookmarkCheck, ChevronLeft, ChevronRight, Highlighter, List, Type } from "lucide-react";
+import { Bookmark as BookmarkIcon, BookmarkCheck, ChevronLeft, ChevronRight, Highlighter, List, NotebookPen, Type } from "lucide-react";
 import { api, primaryFile, type Annotation, type Book, type Bookmark, type Progress, type ReaderSettings } from "@/lib/api";
 import { PdfReader } from "@/reader/pdf/PdfReader";
 import { FoliateReader, type FoliateHandle } from "@/reader/foliate/FoliateReader";
@@ -12,9 +12,13 @@ import { registerFile } from "../fileUrls";
 import { media } from "../store/db";
 import { downloadBook, useSyncApplied } from "../sync/run";
 import { uidOf } from "../webApi";
-import { AnnotationSheet, AppearanceSheet, ContentsSheet, MarksSheet, SelectionBar } from "./ReaderSheets";
+import { AnnotationSheet, AppearanceSheet, ContentsSheet, MarksSheet, SelectionBar, Sheet } from "./ReaderSheets";
+import { BookSheet } from "./BookSheet";
+import { LookupPane } from "@/reader/panes/LookupPane";
 
-type SheetKind = "contents" | "marks" | "appearance" | null;
+type SheetKind = "contents" | "marks" | "appearance" | "book" | null;
+export type OpenAt = { page?: number; section?: number };
+const target = (at: OpenAt) => (at.page ? { page: at.page } : { loc: `s${at.section}` });
 const SELECT: ToolMode = { type: "select" };
 
 /** Display settings stay on the phone (the desktop's zoom / facing pages don't fit a phone screen). */
@@ -24,7 +28,7 @@ const loadView = (uid: string, pdf: boolean): ReaderSettings => {
   try { return { ...base, ...JSON.parse(localStorage.getItem(SETTINGS_KEY(uid)) ?? "{}") }; } catch { return base; }
 };
 
-export function MobileReader({ bookId, onClose }: { bookId: number; onClose: () => void }) {
+export function MobileReader({ bookId, at, onClose }: { bookId: number; at?: OpenAt; onClose: () => void }) {
   const [book, setBook] = useState<Book | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
@@ -39,6 +43,7 @@ export function MobileReader({ bookId, onClose }: { bookId: number; onClose: () 
   const [status, setStatus] = useState<string | null>("Opening…");
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [lookup, setLookup] = useState<string | null>(null);
   const engine = useRef<EngineHandle | null>(null);
   const session = useReaderSession(bookId, true);
   const uid = uidOf(bookId);
@@ -99,10 +104,12 @@ export function MobileReader({ bookId, onClose }: { bookId: number; onClose: () 
   const onLocation = useCallback((l: LocationInfo) => { setLoc(l); session.onLocation(l); }, [session]);
   const onReady = useCallback(() => {
     setReady(true);
+    // Opened from Today, a schedule or a research citation: go to that page once the book is laid out.
+    if (at && (at.page || at.section)) setTimeout(() => engine.current?.goTo(target(at)), 50);
     // Save the EPUB cover for the library list (covers aren't part of sync).
     const f = engine.current as FoliateHandle | null;
     if (!isPdf && f?.cover) f.cover().then((b) => b && media.put(`cover:${uid}`, b)).catch(() => {});
-  }, [isPdf, uid]);
+  }, [isPdf, uid, at]);
   const onError = useCallback((e: unknown) => setError(String(e)), []);
 
   const createAnnotation = useCallback(async (a: Pick<Annotation, "kind" | "anchor"> & Partial<Annotation>) => {
@@ -159,6 +166,7 @@ export function MobileReader({ bookId, onClose }: { bookId: number; onClose: () 
       <div className={cn("safe-top absolute inset-x-0 top-0 z-30 border-b bg-sidebar/95 backdrop-blur transition-transform", !chrome && "-translate-y-full")}>
         <TopBar title={book?.title ?? ""} onBack={onClose}>
           <IconBtn label="Contents" onClick={() => setSheet("contents")}><List /></IconBtn>
+          <IconBtn label="Notes, research and schedule" onClick={() => setSheet("book")}><NotebookPen /></IconBtn>
           <IconBtn label="Highlights and bookmarks" onClick={() => setSheet("marks")}><Highlighter /></IconBtn>
           <IconBtn label="Display" onClick={() => setSheet("appearance")}><Type /></IconBtn>
           <IconBtn label={currentBookmark ? "Remove bookmark" : "Bookmark"} onClick={toggleBookmark}>{currentBookmark ? <BookmarkCheck className="text-primary" /> : <BookmarkIcon />}</IconBtn>
@@ -204,6 +212,7 @@ export function MobileReader({ bookId, onClose }: { bookId: number; onClose: () 
         <SelectionBar
           sel={selection}
           onClose={clearSelection}
+          onLookup={() => { setLookup(selection.text.trim().slice(0, 120)); clearSelection(); }}
           onAnnotate={async (kind, color, withNote) => {
             const saved = await createAnnotation({ kind, color, text: selection.text, anchor: selection.anchor, page_label: selection.pageLabel ?? null });
             clearSelection();
@@ -222,6 +231,8 @@ export function MobileReader({ bookId, onClose }: { bookId: number; onClose: () 
           onDeleteBookmark={async (b) => { await api.deleteBookmark(b.id); setBookmarks((x) => x.filter((y) => y.id !== b.id)); }}
         />
       )}
+      {sheet === "book" && book && <BookSheet bookId={book.id} bookTitle={book.title} onGo={(a) => engine.current?.goTo(target(a))} onClose={() => setSheet(null)} />}
+      {lookup !== null && <Sheet tall title="Look up" onClose={() => setLookup(null)}><div className="h-full"><LookupPane initial={lookup} web /></div></Sheet>}
       {sheet === "appearance" && <AppearanceSheet isPdf={!!isPdf} settings={settings} onSettings={onSettings} onClose={() => setSheet(null)} />}
     </div>
   );

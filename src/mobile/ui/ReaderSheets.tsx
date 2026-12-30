@@ -1,6 +1,6 @@
 // Bottom sheets and the selection bar for the phone reader.
 import { useEffect, useState } from "react";
-import { Copy, Layers, MessageSquarePlus, Minus, Plus, Trash2, X } from "lucide-react";
+import { BookSearch, Copy, Layers, MessageSquarePlus, Minus, Plus, Trash2, X } from "lucide-react";
 import type { Annotation, Book, Bookmark, ReaderSettings } from "@/lib/api";
 import { HIGHLIGHT_COLORS, type SelectionInfo, type TocItem } from "@/reader/types";
 import { TocTree } from "@/reader/panels/TocTree";
@@ -24,8 +24,8 @@ export function Sheet({ title, onClose, children, tall }: { title: React.ReactNo
 }
 
 /** Shown above the home indicator while text is selected. pointerdown is cancelled so the selection survives the tap. */
-export function SelectionBar({ sel, onAnnotate, onClose }: {
-  sel: SelectionInfo; onClose: () => void;
+export function SelectionBar({ sel, onAnnotate, onClose, onLookup }: {
+  sel: SelectionInfo; onClose: () => void; onLookup?: () => void;
   onAnnotate: (kind: "highlight" | "underline", color: string, withNote?: boolean) => void;
 }) {
   return (
@@ -36,6 +36,7 @@ export function SelectionBar({ sel, onAnnotate, onClose }: {
       <div className="mx-1 h-6 w-px shrink-0 bg-border" />
       <button aria-label="Underline" onClick={() => onAnnotate("underline", "#2ea8e5")} className="shrink-0 rounded p-2 text-sm font-semibold underline">U</button>
       <button aria-label="Highlight with note" onClick={() => onAnnotate("highlight", "#ffd400", true)} className="shrink-0 rounded p-2"><MessageSquarePlus className="h-5 w-5" /></button>
+      {onLookup && <button aria-label="Look up" onClick={onLookup} className="shrink-0 rounded p-2"><BookSearch className="h-5 w-5" /></button>}
       <button aria-label="Copy" onClick={async () => { await navigator.clipboard.writeText(sel.text).catch(() => {}); toast("Copied"); onClose(); }} className="shrink-0 rounded p-2"><Copy className="h-5 w-5" /></button>
       <button aria-label="Cancel" onClick={onClose} className="ml-auto shrink-0 rounded p-2 text-muted-foreground"><X className="h-5 w-5" /></button>
     </div>

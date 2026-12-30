@@ -7,7 +7,11 @@ import { MobileApp } from "./ui/MobileApp";
 import { loadData } from "./store/db";
 import { completeSignIn, PROVIDERS } from "./sync/oauth";
 import { syncNow, tokenStoreFor } from "./sync/run";
+import { captureInstallPrompt } from "./install";
 import "./mobile.css";
+
+// Chromium fires this early; catch it before React mounts so the banner can offer a one-tap Install.
+captureInstallPrompt();
 
 async function boot() {
   await loadData();
