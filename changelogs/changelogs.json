@@ -1,5 +1,24 @@
 [
   {
+    "version": "0.2.0",
+    "date": "2026-12-30",
+    "features": [
+      "Sync rebuilt: changes merge field by field, so edits made on two devices both survive instead of one overwriting the other. Edits to the same note keep both versions as a conflict copy",
+      "Sync runs on its own: shortly after changes, when the app regains focus, and every 2 minutes. A sync button in the top bar shows the status and syncs on click",
+      "Open books update live: highlights and bookmarks from your other devices appear without reopening, and you're offered \"Go there\" when you've read further elsewhere",
+      "Covers and research chats now sync to your other devices",
+      "Phone app: a Notebook tab to read, search, edit and add notes; past research chats; today's study-plan session and each book's schedule; dictionary and Wikipedia look up; and a banner with install steps for your browser",
+      "Phone app: collapsible table of contents"
+    ],
+    "fixes": [
+      "Save to notebook from the Research tab did nothing when the notebook wasn't open; it now adds to the book's latest note",
+      "The side pane opened and closed in every tab at once; each tab now keeps its own",
+      "PDF Reflow showed a blank page",
+      "Phone: dragging a selection handle in an EPUB turned to the previous page",
+      "Phone: books showed \"Unknown author\" and other missing details when the computer had them"
+    ]
+  },
+  {
     "version": "0.1.1",
     "date": "2026-12-29",
     "features": [
