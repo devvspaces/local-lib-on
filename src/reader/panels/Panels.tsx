@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Bookmark as BookmarkIcon, ChevronRight, Loader2, MessageSquare, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { Bookmark as BookmarkIcon, Loader2, MessageSquare, Pencil, Sparkles, Trash2 } from "lucide-react";
 import type { Annotation, Bookmark } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { SearchHit, TocItem } from "../types";
 import { HIGHLIGHT_COLORS, colorLabel } from "../types";
+import { TocTree } from "./TocTree";
 
 export function FilterInput({ value, onChange, placeholder = "Search…", autoFocus }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean }) {
   return (
@@ -22,32 +23,9 @@ export function FilterInput({ value, onChange, placeholder = "Search…", autoFo
 
 export function ContentsPanel({ toc, current, onGo, pageLabel, onSummarize, onOverview, overviewStage, summarizing }: { summarizing?: (label: string) => boolean; toc: TocItem[]; current?: string; onGo: (t: TocItem) => void; pageLabel?: (p: number) => string; onSummarize?: (t: TocItem) => void; onOverview?: () => void; overviewStage?: string | null }) {
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  const match = (t: TocItem): boolean => t.label?.toLowerCase().includes(q.toLowerCase()) || !!t.children?.some(match);
-  const render = (items: TocItem[], depth: number, path: string): React.ReactNode =>
-    items.filter((t) => !q || match(t)).map((t, i) => {
-      const key = `${path}.${i}`;
-      const isOpen = q ? true : open[key] ?? depth < 1;
-      const active = current && t.label?.trim() === current.trim();
-      return (
-        <div key={key}>
-          <div className={cn("group flex items-center rounded-md pr-2 text-[13px] hover:bg-secondary", active && "bg-accent text-accent-foreground")} style={{ paddingLeft: 4 + depth * 12 }}>
-            <button onClick={() => setOpen({ ...open, [key]: !isOpen })} className={cn("p-1 text-muted-foreground cursor-pointer", !t.children && "invisible")}>
-              <ChevronRight className={cn("h-3 w-3 transition-transform", isOpen && "rotate-90")} />
-            </button>
-            <button onClick={() => onGo(t)} className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left cursor-pointer">
-              <span className="flex-1 truncate" title={t.label}>{t.label}</span>
-              {t.page && <span className="text-[11px] tabular-nums text-muted-foreground">{pageLabel?.(t.page) ?? t.page}</span>}
-            </button>
-            {onSummarize && (t.page || t.href) && summarizing?.(t.label) && <Loader2 className="ml-1 h-3 w-3 shrink-0 animate-spin text-primary" aria-label="Summarizing" />}
-            {onSummarize && (t.page || t.href) && !summarizing?.(t.label) && (
-              <button onClick={() => onSummarize(t)} title="Summarize this chapter with AI" className="ml-1 hidden rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground group-hover:block cursor-pointer" aria-label="Summarize chapter"><Sparkles className="h-3 w-3" /></button>
-            )}
-          </div>
-          {isOpen && t.children && render(t.children, depth + 1, key)}
-        </div>
-      );
-    });
+  const extras = onSummarize ? (t: TocItem) => (t.page || t.href) ? (summarizing?.(t.label)
+    ? <Loader2 className="ml-1 h-3 w-3 shrink-0 animate-spin text-primary" aria-label="Summarizing" />
+    : <button onClick={() => onSummarize(t)} title="Summarize this chapter with AI" className="ml-1 hidden rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground group-hover:block cursor-pointer" aria-label="Summarize chapter"><Sparkles className="h-3 w-3" /></button>) : null : undefined;
   return (
     <div className="flex h-full flex-col">
       <FilterInput value={q} onChange={setQ} />
@@ -59,7 +37,7 @@ export function ContentsPanel({ toc, current, onGo, pageLabel, onSummarize, onOv
         </button>
       )}
       <div className="flex-1 overflow-y-auto px-1 pb-4 custom-scrollbar">
-        {toc.length ? render(toc, 0, "r") : <p className="px-3 text-xs text-muted-foreground">This document has no table of contents.</p>}
+        {toc.length ? <TocTree toc={toc} current={current} onGo={onGo} query={q} pageLabel={pageLabel} extras={extras} /> : <p className="px-3 text-xs text-muted-foreground">This document has no table of contents.</p>}
       </div>
     </div>
   );

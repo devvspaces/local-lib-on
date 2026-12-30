@@ -14,6 +14,9 @@ export interface ReaderTab {
 
 export type PaneKind = "notebook" | "lookup" | "book" | "annotations" | "assistant";
 
+/** bookId = book the pane belongs to; refBookId = second book shown side-by-side; linked = synced paging. */
+export type SidePaneState = { kind: PaneKind; bookId?: number; lookup?: string; refBookId?: number; linked?: boolean; ask?: { prompt: string; selection?: string; nonce: number } };
+
 interface AppStore {
   view: AppView;
   setView: (v: AppView) => void;
@@ -30,13 +33,12 @@ interface AppStore {
   closeTab: (key: string) => void;
   setActiveTab: (key: string) => void;
 
-  /** Right split pane in the reader. */
-  /** bookId = book the pane belongs to; refBookId = second book shown side-by-side; linked = synced paging. */
-  sidePane: { kind: PaneKind; bookId?: number; lookup?: string; refBookId?: number; linked?: boolean; ask?: { prompt: string; selection?: string; nonce: number } } | null;
+  /** Right split pane of each reader tab, keyed by tab key. */
+  sidePanes: Record<string, SidePaneState | null>;
   /** Which reader receives keyboard shortcuts (tab key or "side"). */
   focusedReader: string | null;
   setFocusedReader: (k: string | null) => void;
-  setSidePane: (p: AppStore["sidePane"]) => void;
+  setSidePane: (tabKey: string, p: SidePaneState | null) => void;
 
   libraryVersion: number;
   bumpLibrary: () => void;
@@ -73,12 +75,13 @@ export const useApp = create<AppStore>()(
       closeTab: (key) => {
         const tabs = get().tabs.filter((t) => t.key !== key);
         const activeTab = get().activeTab === key ? tabs[tabs.length - 1]?.key ?? null : get().activeTab;
-        set({ tabs, activeTab, view: tabs.length ? get().view : "library" });
+        const { [key]: _gone, ...sidePanes } = get().sidePanes;
+        set({ tabs, activeTab, sidePanes, view: tabs.length ? get().view : "library" });
       },
       setActiveTab: (activeTab) => set({ activeTab, view: "reader" }),
 
-      sidePane: null,
-      setSidePane: (sidePane) => set({ sidePane }),
+      sidePanes: {},
+      setSidePane: (tabKey, p) => set({ sidePanes: { ...get().sidePanes, [tabKey]: p } }),
       focusedReader: null,
       setFocusedReader: (focusedReader) => set({ focusedReader }),
 
@@ -87,7 +90,9 @@ export const useApp = create<AppStore>()(
     }),
     {
       name: "local-lib-ui",
-      partialize: (s) => ({ filter: s.filter, libraryLayout: s.libraryLayout, tabs: s.tabs.map(({ jump, ...t }) => t), activeTab: s.activeTab, sidePane: s.sidePane && { ...s.sidePane, ask: undefined } }),
+      partialize: (s) => ({ filter: s.filter, libraryLayout: s.libraryLayout, tabs: s.tabs.map(({ jump, ...t }) => t), activeTab: s.activeTab, sidePanes: Object.fromEntries(Object.entries(s.sidePanes).filter(([k, p]) => p && s.tabs.some((t) => t.key === k)).map(([k, p]) => [k, { ...p!, ask: undefined }])) }),
+      // The old single shared `sidePane` is dropped; panes are per tab now.
+      merge: (persisted, current) => { const { sidePane: _old, ...rest } = (persisted ?? {}) as Record<string, unknown>; return { ...current, ...rest, sidePanes: (rest.sidePanes as AppStore["sidePanes"]) ?? {} }; },
     }
   )
 );

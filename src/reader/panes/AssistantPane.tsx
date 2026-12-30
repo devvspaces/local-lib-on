@@ -36,7 +36,7 @@ interface Turn {
  *   opens pages — and cites as [book:page]. Notes/cards it proposes are only saved when you confirm.
  * - Quick mode: one-shot answer grounded in retrieved passages with [n] citations.
  */
-export function AssistantPane({ book, currentLoc, request }: { book: Book; currentLoc?: string | null; request?: AssistantRequest | null }) {
+export function AssistantPane({ book, currentLoc, request, tabKey }: { book: Book; currentLoc?: string | null; request?: AssistantRequest | null; tabKey?: string }) {
   const [cfg, setCfg] = useState<LlmConfig | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -77,7 +77,8 @@ export function AssistantPane({ book, currentLoc, request }: { book: Book; curre
     if (!loaded || !request || handledRequests.has(request.nonce)) return; // wait for the saved chat first
     handledRequests.add(request.nonce);
     const s = useApp.getState();
-    if (s.sidePane?.ask?.nonce === request.nonce) s.setSidePane({ ...s.sidePane, ask: undefined });
+    const own = tabKey ? s.sidePanes[tabKey] : null;
+    if (tabKey && own?.ask?.nonce === request.nonce) s.setSidePane(tabKey, { ...own, ask: undefined });
     ask(request.prompt, request.selection);
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [request?.nonce, loaded]);
@@ -155,6 +156,13 @@ export function AssistantPane({ book, currentLoc, request }: { book: Book; curre
       const s = t.sources.find((x) => x.n === Number(cite[1]));
       if (s) openBook(s.book_id, s.title, s.loc.startsWith("p") ? { page: Number(s.loc.slice(1)) } : { loc: s.loc });
     } else if (/^https?:/.test(href)) import("@tauri-apps/plugin-opener").then((o) => o.openUrl(href));
+  };
+
+  const saveToNotebook = async (t: Turn) => {
+    try {
+      const how = await notebookBus.send({ markdown: `\n**Q:** ${t.user}\n\n${t.answer}\n`, bookId: book.id, tabKey }, `Notes — ${book.title}`);
+      toast("Saved to notebook", how === "saved" ? "Open the notebook pane or the Notebook view to see it." : undefined);
+    } catch (e) { toastError("Could not save to notebook", e); }
   };
 
   const saveProposal = async (idx: number, pi: number, p: Proposal) => {
@@ -257,7 +265,7 @@ export function AssistantPane({ book, currentLoc, request }: { book: Book; curre
                 {cardsFromMarkdown(t.answer).length > 0 && (
                   <button onClick={async () => { const qa = cardsFromMarkdown(t.answer); for (const c of qa) await cardsApi.upsert({ ...c, book_id: book.id }); toast(`Saved ${qa.length} flashcards`, "Review them in the Review tab"); }} className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-secondary cursor-pointer"><Layers className="h-3 w-3" /> Save {cardsFromMarkdown(t.answer).length} cards</button>
                 )}
-                <button onClick={() => { notebookBus.emit({ type: "insert", markdown: `\n**Q:** ${t.user}\n\n${t.answer}\n` }); toast("Saved to notebook"); }} className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-secondary cursor-pointer"><NotebookPen className="h-3 w-3" /> Save to notebook</button>
+                <button onClick={() => saveToNotebook(t)} className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-secondary cursor-pointer"><NotebookPen className="h-3 w-3" /> Save to notebook</button>
               </div>
             )}
           </div>

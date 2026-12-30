@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Copy, Layers, MessageSquarePlus, Minus, Plus, Trash2, X } from "lucide-react";
 import type { Annotation, Book, Bookmark, ReaderSettings } from "@/lib/api";
 import { HIGHLIGHT_COLORS, type SelectionInfo, type TocItem } from "@/reader/types";
+import { TocTree } from "@/reader/panels/TocTree";
 import { useTheme } from "@/components/ThemeProvider";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -66,15 +67,12 @@ export function AnnotationSheet({ ann, book, onSave, onDelete, onClose }: { ann:
 }
 
 export function ContentsSheet({ toc, current, onGo, onClose }: { toc: TocItem[]; current?: string; onGo: (t: { page?: number; cfi?: string; href?: string }) => void; onClose: () => void }) {
-  const render = (items: TocItem[], depth: number): React.ReactNode => items.map((t, i) => (
-    <div key={`${depth}-${i}-${t.label}`}>
-      <button onClick={() => onGo({ page: t.page, href: t.href, cfi: t.cfi })} className={cn("block w-full truncate py-2.5 pr-4 text-left text-sm active:bg-secondary", current?.trim() === t.label.trim() && "font-semibold text-primary")} style={{ paddingLeft: 16 + depth * 14 }}>
-        {t.label}
-      </button>
-      {t.children && render(t.children, depth + 1)}
-    </div>
-  ));
-  return <Sheet title="Contents" onClose={onClose} tall>{toc.length ? render(toc, 0) : <p className="p-6 text-center text-sm text-muted-foreground">This book has no table of contents.</p>}</Sheet>;
+  return (
+    <Sheet title="Contents" onClose={onClose} tall>
+      {toc.length ? <div className="pb-2"><TocTree toc={toc} current={current} touch onGo={(t) => onGo({ page: t.page, href: t.href, cfi: t.cfi })} /></div>
+        : <p className="p-6 text-center text-sm text-muted-foreground">This book has no table of contents.</p>}
+    </Sheet>
+  );
 }
 
 export function MarksSheet({ annotations, bookmarks, onGo, onEdit, onGoBookmark, onDeleteBookmark, onClose }: {
