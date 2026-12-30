@@ -6,7 +6,8 @@ import DOMPurify from "dompurify";
 interface Def { pos: string; defs: string[] }
 
 /** Dictionary (Wiktionary) + encyclopedia (Wikipedia) lookup, side-by-side with the text. */
-export function LookupPane({ initial }: { initial?: string }) {
+/** `web`: the phone app (no macOS Dictionary link, larger text). */
+export function LookupPane({ initial, web }: { initial?: string; web?: boolean }) {
   const [q, setQ] = useState(initial ?? "");
   const [term, setTerm] = useState(initial ?? "");
   const [defs, setDefs] = useState<Def[] | null>(null);
@@ -46,9 +47,9 @@ export function LookupPane({ initial }: { initial?: string }) {
     <div className="flex h-full flex-col">
       <form onSubmit={(e) => { e.preventDefault(); setTerm(q); }} className="relative m-2">
         <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Look up a word or topic" className="h-8 w-full rounded-md border bg-background pl-7 pr-2 text-[13px] outline-none focus:ring-2 focus:ring-ring" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Look up a word or topic" className={`w-full rounded-md border bg-background pl-7 pr-2 outline-none focus:ring-2 focus:ring-ring ${web ? "h-10 text-[16px]" : "h-8 text-[13px]"}`} />
       </form>
-      <div className="flex-1 overflow-y-auto px-3 pb-6 text-[13px] custom-scrollbar" data-selectable>
+      <div className={`flex-1 overflow-y-auto px-3 pb-6 custom-scrollbar ${web ? "text-[15px]" : "text-[13px]"}`} data-selectable>
         {busy && <Loader2 className="mx-auto mt-6 h-4 w-4 animate-spin text-muted-foreground" />}
         {!term && <p className="text-xs text-muted-foreground">Select a word in the book and choose “Look up”.</p>}
         {term && !busy && (
@@ -74,7 +75,7 @@ export function LookupPane({ initial }: { initial?: string }) {
               </div>
             )}
             <div className="mt-5 flex gap-3 border-t pt-3 text-xs">
-              <button onClick={() => openUrl(`dict://${encodeURIComponent(term)}`)} className="text-primary hover:underline cursor-pointer">macOS Dictionary</button>
+              {!web && <button onClick={() => openUrl(`dict://${encodeURIComponent(term)}`)} className="text-primary hover:underline cursor-pointer">macOS Dictionary</button>}
               <button onClick={() => openUrl(`https://en.wiktionary.org/wiki/${encodeURIComponent(term)}`)} className="text-primary hover:underline cursor-pointer">Wiktionary</button>
               <button onClick={() => openUrl(`https://scholar.google.com/scholar?q=${encodeURIComponent(term)}`)} className="text-primary hover:underline cursor-pointer">Scholar</button>
             </div>

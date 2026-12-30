@@ -15,10 +15,16 @@ You need Local Lib on a computer, syncing with book files included:
 1. Set up sync on the computer with [Dropbox](/sync/dropbox), [OneDrive](/sync/onedrive) or [WebDAV](/sync/folder-and-webdav#webdav). Dropbox is the easiest on the phone. Google Drive and cloud folders don't work on the phone.
 2. In **Settings → Sync & backup**, tick **Also sync book files**, then click **Sync now**. The phone downloads your books from there, one at a time, when you open them.
 
+<div class="shots">
+  <figure><img src="/screenshots/phone/install.png" alt="The install banner in the library"><figcaption>The app shows how to install it in your browser</figcaption></figure>
+</div>
+
+Until it's installed, the app shows a banner at the top of the library with the steps for the browser you're using. Tap **×** to hide it for two weeks.
+
 ## Install on iPhone or iPad
 
-1. Open **[devvspaces.github.io/local-lib-on](https://devvspaces.github.io/local-lib-on/)** in **Safari**.
-2. Tap the **Share** button, scroll down and tap **Add to Home Screen**, then **Add**.
+1. Open **[devvspaces.github.io/local-lib-on](https://devvspaces.github.io/local-lib-on/)** in **Safari**. On iOS 16.4 or later, Chrome and Edge work too.
+2. Tap the **Share** button (in Chrome and Edge it's in the address bar), scroll down and tap **Add to Home Screen**, then **Add**.
 3. Open **Local Lib** from your Home Screen. From now on, always open it from there.
 
 ::: warning Use the Home Screen app, not a Safari tab
@@ -27,7 +33,10 @@ iOS can clear a website's storage when it hasn't been used for 7 days. Apps adde
 
 ## Install on Android
 
-Open the link in **Chrome**, tap the **⋮** menu and choose **Install app** (or **Add to Home screen**).
+Open the link in **Chrome** and tap **Install** in the banner at the top of the library. If there's no Install button, tap the **⋮** menu and choose **Install app** (or **Add to Home screen**).
+
+- **Samsung Internet:** tap the **≡** menu, then **Add page to → Home screen**.
+- **Firefox:** tap the **⋮** menu, then **Install**.
 
 ## Connect it {#connect}
 

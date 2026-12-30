@@ -87,10 +87,38 @@ const books = [
   book("b-frank", "Frankenstein", "Mary Shelley", 1818, { hash: "h-frank", format: "epub", name: "frankenstein.epub", size: 1 }),
 ];
 const progress = (uid, percent) => ({ book_uid: uid, locator: null, percent, settings: null, updated_at: t0 });
+// Notes, a research chat and a study plan, as the desktop would sync them (book references by uid).
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const note = (id, book_uid, title, body, updated_at) => ({ id, book_uid, title, body, created_at: updated_at, updated_at });
+const planDay = (n, from, to, extra = {}) => ({ date: day(n), kind: "read", book_uid: "b-origin", unit: "p", from, to, label: `Pages ${from}–${to}`, minutes: 20, ...extra });
 const tables = {
   books: Object.fromEntries(books.map((b) => [b.uid, b])),
-  collections: {}, annotations: {}, bookmarks: {}, notes: {}, cards: {}, plans: {}, reviews: {}, tombstones: {},
+  collections: {}, annotations: {}, bookmarks: {}, cards: {}, reviews: {}, tombstones: {},
+  notes: {
+    n1: note("n1", "b-origin", "Natural selection, in one page", "## The argument\n\n1. **Variation**: no two individuals are alike.\n2. **Inheritance**: much of it is passed on.\n3. **Struggle**: more are born than can survive.\n\nSo the variations that help survival accumulate. See [Darwin, p. 2].", "2026-12-28T18:20:00.000Z"),
+    n2: note("n2", "b-origin", "Questions for chapter 3", "- How does he handle *blending inheritance*?\n- Compare with Wallace's 1858 paper", "2026-12-27T09:10:00.000Z"),
+    n3: note("n3", "b-pride", "Elizabeth and Darcy", "First impressions vs. second readings: the letter in chapter 35 turns the book.", "2026-12-26T21:00:00.000Z"),
+    n4: note("n4", null, "Reading list for January", "- *The Voyage of the Beagle*\n- *Persuasion*", "2026-12-29T08:00:00.000Z"),
+  },
+  chats: {
+    "b-origin": { book_uid: "b-origin", mode: "research", scope: "book", updated_at: t0, turns: JSON.stringify([
+      { user: "What is Darwin's central argument, in two sentences?", mode: "research", sources: [], tools: [],
+        answer: "Species are not fixed: individuals vary, much of that variation is inherited, and more are born than can survive [@b-origin:p.2]. Over many generations the variations that help survival accumulate, which Darwin calls **natural selection** [@b-origin:p.3]." },
+      { user: "Does he say where the idea came from?", mode: "research", sources: [], tools: [],
+        answer: "Yes. He credits his years on HMS *Beagle* and the distribution of species in South America [@b-origin:p.1]." },
+    ]) },
+  },
+  plans: {
+    p1: { id: "p1", title: "Darwin over the holidays", active: 1, updated_at: t0,
+      settings: JSON.stringify({ books: [{ book_uid: "b-origin", title: "On the Origin of Species" }], weekdays: 127, reviewEvery: 0, startDate: day(-2) }),
+      days: JSON.stringify([planDay(-2, 1, 1, { done_at: t0 }), planDay(-1, 2, 2, { done_at: t0 }), planDay(0, 3, 4, { focus: "the struggle for existence" }), planDay(1, 5, 6), planDay(2, 7, 8)]) },
+  },
   progress: { "b-medit": progress("b-medit", 0.63), "b-liberty": progress("b-liberty", 1) },
+};
+// Look up answers, so the shot doesn't depend on Wiktionary and Wikipedia.
+const LOOKUP = {
+  wiktionary: { en: [{ partOfSpeech: "Noun", definitions: [{ definition: "The process by which heritable traits that increase an organism's chances of survival and reproduction are favoured." }, { definition: "A choice from among alternatives." }] }] },
+  wikipedia: { type: "standard", title: "Natural selection", extract: "Natural selection is the differential survival and reproduction of individuals due to differences in phenotype. It is a key mechanism of evolution, the change in the heritable traits characteristic of a population over generations.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Natural_selection" } } },
 };
 
 // ── Serve the built app ───────────────────────────────────────
@@ -119,6 +147,9 @@ await tab.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }
 await tab.setRequestInterception(true);
 tab.on("request", (r) => {
   const u = r.url();
+  const cors = { "Access-Control-Allow-Origin": "*" };
+  if (/wiktionary\.org\/api/.test(u)) return r.respond({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(LOOKUP.wiktionary) });
+  if (/wikipedia\.org\/api/.test(u)) return r.respond({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(LOOKUP.wikipedia) });
   if (!/dropbox(api)?\.com/.test(u)) return r.continue();
   // An empty Dropbox: nothing to download or list, uploads succeed.
   const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -163,6 +194,9 @@ try {
   // Open the two downloaded books once, so the library lists them as recently read.
   for (const title of ["On the Origin of Species", "Pride and Prejudice"]) { await openBook(title); await pause(2500); await back(); }
   await pause(800);
+  await tab.evaluate(() => window.scrollTo(0, 0));
+  await shot("install");
+  await click('button[aria-label="Not now"]');
   await shot("library");
 
   console.log("EPUB");
@@ -198,7 +232,37 @@ try {
   await clickText("Edit");
   await clickText("Make card");
   await clickText("Done");
+  await click('button[aria-label="Notes, research and schedule"]');
+  await clickText("schedule");
+  await waitText(/Darwin over the holidays/);
+  await shot("schedule", { hideToasts: true });
+  await click('button[aria-label="Close"]');
+  // Look up a phrase from the selection bar.
+  await tab.evaluate(() => {
+    const span = [...document.querySelectorAll(".textLayer span")].find((s) => (s.textContent ?? "").trim().length > 4);
+    const r = document.createRange(); r.selectNodeContents(span);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  });
+  await click('button[aria-label="Look up"]');
+  await tab.evaluate(() => { const i = document.querySelector('input[placeholder="Look up a word or topic"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, "natural selection"); i.dispatchEvent(new Event("input", { bubbles: true })); i.form.requestSubmit(); });
+  await waitText(/differential survival/);
+  await shot("lookup");
+  await click('button[aria-label="Close"]');
   await back();
+
+  console.log("Notebook");
+  await clickText("Notebook", "//nav");
+  await waitText(/Natural selection, in one page/);
+  await shot("notebook");
+  await clickText("Natural selection, in one page");
+  await waitText(/The argument/);
+  await shot("note");
+  await clickText("Done");
+  await clickText("research");
+  await clickText("On the Origin of Species");
+  await waitText(/central argument/);
+  await shot("research");
+  await click('button[aria-label="Back to research"]');
 
   console.log("Review & Settings");
   await clickText("Review", "//nav");

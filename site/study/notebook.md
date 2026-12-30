@@ -24,3 +24,7 @@ From the reader's export menu, choose **Notes & annotations (MD, Word, BibTeX…
 | **BibTeX, RIS, CSL-JSON** | Reference managers. |
 
 To export your whole library's metadata, use **Settings → Library → Export library**.
+
+## On your phone
+
+Notes sync to the [phone app](/phone/using#notebook), where you can read, search, edit and add them. Research chats with the assistant can be read there too.
