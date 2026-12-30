@@ -5,12 +5,12 @@ import { pageText } from "./pdfjs";
 import type { PageAreaEvent } from "./PdfPage";
 import { extractTable, tableToMarkdown, tableToTSV, type Item } from "./layout";
 import { HIGHLIGHT_COLORS } from "../types";
-import { toast } from "@/components/ui/toast";
+import { toast, toastError } from "@/components/ui/toast";
 import { notebookBus } from "../notebookBus";
 
 /** Popover after an area/table selection (Okular Ctrl+3 / Ctrl+5). */
-export function AreaPopover({ doc, ev, mode, onClose, onAnnotate, onOcclusion }: {
-  doc: PDFDocumentProxy; ev: PageAreaEvent; mode: "area" | "table"; onClose: () => void; onAnnotate: (color: string, comment?: string) => void;
+export function AreaPopover({ doc, ev, mode, onClose, onAnnotate, onOcclusion, bookId }: {
+  doc: PDFDocumentProxy; bookId?: number; ev: PageAreaEvent; mode: "area" | "table"; onClose: () => void; onAnnotate: (color: string, comment?: string) => void;
   onOcclusion?: (png: string, w: number, h: number, page: number) => void;
 }) {
   const [items, setItems] = useState<Item[]>([]);
@@ -22,6 +22,9 @@ export function AreaPopover({ doc, ev, mode, onClose, onAnnotate, onOcclusion }:
 
   const rows = useMemo(() => (items.length ? extractTable(items, ev.pdfRect) : []), [items, ev.pdfRect]);
   const text = useMemo(() => rows.map((r) => r.filter(Boolean).join(" ")).join("\n"), [rows]);
+
+  const toNotebook = (markdown: string) =>
+    notebookBus.send({ markdown, bookId: bookId ?? null }).then(() => toast("Added to notebook"), (e) => toastError("Could not add to notebook", e));
 
   const image = () => {
     const [x1, y1, x2, y2] = ev.vpRect;
@@ -60,7 +63,7 @@ export function AreaPopover({ doc, ev, mode, onClose, onAnnotate, onOcclusion }:
           <div className="mt-1.5 flex gap-1">
             <Btn onClick={() => copy(tableToTSV(rows), "Table (TSV)")}><Copy /> TSV</Btn>
             <Btn onClick={() => copy(tableToMarkdown(rows), "Table (Markdown)")}><Copy /> Markdown</Btn>
-            <Btn onClick={() => { notebookBus.emit({ type: "insert", markdown: `\n${tableToMarkdown(rows)}\n` }); toast("Added to notebook"); onClose(); }}><NotebookPen /> Notebook</Btn>
+            <Btn onClick={() => { toNotebook(`\n${tableToMarkdown(rows)}\n`); onClose(); }}><NotebookPen /> Notebook</Btn>
           </div>
         </div>
       ) : (
@@ -68,7 +71,7 @@ export function AreaPopover({ doc, ev, mode, onClose, onAnnotate, onOcclusion }:
           <Btn onClick={copyImage}><ImageIcon /> Copy image</Btn>
           {onOcclusion && <Btn onClick={() => { const c = image(); onOcclusion(c.toDataURL("image/png"), c.width, c.height, ev.page); onClose(); }}><Layers /> Occlusion cards</Btn>}
           <Btn onClick={() => copy(text, "Text")} disabled={!text}><Copy /> Copy text</Btn>
-          <Btn onClick={() => { notebookBus.emit({ type: "insert", markdown: `\n![p. ${ev.page}](${image().toDataURL("image/png")})\n` }); toast("Added to notebook"); onClose(); }}><NotebookPen /> Notebook</Btn>
+          <Btn onClick={() => { toNotebook(`\n![p. ${ev.page}](${image().toDataURL("image/png")})\n`); onClose(); }}><NotebookPen /> Notebook</Btn>
           <div className="mx-1 h-5 w-px bg-border" />
           <Square className="h-3.5 w-3.5 text-muted-foreground" />
           {HIGHLIGHT_COLORS.slice(0, 5).map((c) => (

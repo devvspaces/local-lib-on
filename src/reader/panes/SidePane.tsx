@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { api, type Annotation, type Book, type Note } from "@/lib/api";
-import { useApp } from "@/store/app";
+import { useApp, type SidePaneState } from "@/store/app";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import { AnnotationsPanel } from "../panels/Panels";
 import { LookupPane } from "./LookupPane";
@@ -9,23 +9,23 @@ import { AssistantPane } from "./AssistantPane";
 import { BookCover } from "@/views/library/BookCover";
 import { BookReader } from "../BookReader";
 
-export function SidePane({ pane, book, annotations, onGoAnnotation, onEditAnnotation, onDeleteAnnotation, currentLoc }: {
-  currentLoc?: string | null;
-  pane: NonNullable<ReturnType<typeof useApp.getState>["sidePane"]>; book: Book; annotations: Annotation[];
+export function SidePane({ tabKey, pane, book, annotations, onGoAnnotation, onEditAnnotation, onDeleteAnnotation, currentLoc }: {
+  tabKey: string; currentLoc?: string | null;
+  pane: SidePaneState; book: Book; annotations: Annotation[];
   onGoAnnotation: (a: Annotation) => void; onEditAnnotation: (a: Annotation, r: DOMRect) => void; onDeleteAnnotation: (a: Annotation) => void;
 }) {
   if (pane.kind === "lookup") return <LookupPane initial={pane.lookup} />;
-  if (pane.kind === "assistant") return <AssistantPane key={book.id} book={book} currentLoc={currentLoc} request={pane.ask} />;
+  if (pane.kind === "assistant") return <AssistantPane key={book.id} tabKey={tabKey} book={book} currentLoc={currentLoc} request={pane.ask} />;
   if (pane.kind === "annotations") return <div className="h-full pt-2"><AnnotationsPanel annotations={annotations} onGo={onGoAnnotation} onEdit={onEditAnnotation} onDelete={onDeleteAnnotation} /></div>;
   if (pane.kind === "book") {
-    if (pane.refBookId) return <BookReader key={pane.refBookId} tab={{ key: `side-${pane.refBookId}`, bookId: pane.refBookId, title: "" }} active compact />;
-    return <ReferencePicker currentId={book.id} />;
+    if (pane.refBookId) return <BookReader key={pane.refBookId} tab={{ key: `side-${pane.refBookId}`, bookId: pane.refBookId, title: "" }} active compact parentKey={tabKey} />;
+    return <ReferencePicker tabKey={tabKey} currentId={book.id} />;
   }
-  return <BookNotebook book={book} />;
+  return <BookNotebook tabKey={tabKey} book={book} />;
 }
 
 /** Per-book notebook beside the text. Multiple notes per book; the most recent opens by default. */
-function BookNotebook({ book }: { book: Book }) {
+function BookNotebook({ book, tabKey }: { book: Book; tabKey: string }) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [current, setCurrent] = useState<Note | null>(null);
   useEffect(() => {
@@ -47,17 +47,18 @@ function BookNotebook({ book }: { book: Book }) {
         </div>
       )}
       <div className="min-h-0 flex-1">
-        <NoteEditor key={current.id} note={current} listen bookTitle={book.title} onChange={(n) => setNotes((l) => l.map((x) => (x.id === n.id ? n : x)))} />
+        <NoteEditor key={current.id} note={current} listen tabKey={tabKey} bookTitle={book.title} onChange={(n) => setNotes((l) => l.map((x) => (x.id === n.id ? n : x)))} />
       </div>
     </div>
   );
 }
 
 /** Pick the second book to read side-by-side with the current one. */
-function ReferencePicker({ currentId }: { currentId: number }) {
+function ReferencePicker({ currentId, tabKey }: { currentId: number; tabKey: string }) {
   const [books, setBooks] = useState<Book[]>([]);
   const [q, setQ] = useState("");
-  const { sidePane, setSidePane } = useApp();
+  const sidePane = useApp((s) => s.sidePanes[tabKey] ?? null);
+  const setSidePane = (p: SidePaneState) => useApp.getState().setSidePane(tabKey, p);
   useEffect(() => { api.listBooks({ text: q || undefined, sort: "opened" }).then(setBooks); }, [q]);
   return (
     <div className="flex h-full flex-col">
