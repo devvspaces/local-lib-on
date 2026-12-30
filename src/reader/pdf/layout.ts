@@ -78,7 +78,9 @@ export function detectColumns(lines: Line[], pageWidth: number): number[] {
 export function toBlocks(lines: Line[], pageWidth: number): Block[] {
   const cols = detectColumns(lines, pageWidth);
   const colOf = (l: Line) => {
-    if (l.x2 - l.x > pageWidth * 0.6) return -1; // spanning line
+    // A line spanning the columns (title, header) only exists when there are columns: on a single-column page
+    // full-width body lines are just text, and treating them as spanning moved every short last line to the top.
+    if (cols.length > 1 && l.x2 - l.x > pageWidth * 0.6) return -1;
     let c = 0;
     cols.forEach((x, i) => { if (l.x >= x - 2) c = i; });
     return c;

@@ -151,6 +151,7 @@ export const FoliateReader = forwardRef<FoliateHandle, EngineProps>(function Fol
         view.addEventListener("load", (e: Event) => {
           const { doc, index } = (e as CustomEvent).detail as { doc: Document; index: number };
           doc.addEventListener("pointerup", () => setTimeout(() => onDocSelection(doc, index), 0));
+          guardTouchSelection(doc);
           // Touch screens: a long-press selection fires no pointerup, so follow selectionchange once the handles settle.
           if (window.matchMedia?.("(pointer: coarse)").matches) {
             let t: number | undefined;
@@ -349,3 +350,24 @@ export const FoliateReader = forwardRef<FoliateHandle, EngineProps>(function Fol
 
   return <div ref={host} className="h-full w-full bg-background" tabIndex={-1} />;
 });
+
+/**
+ * On touch screens foliate's paginator treats every finger drag as a page swipe, including dragging a
+ * selection handle, which turned the page mid-selection. While text is selected (or the touch began on a
+ * selection) the drag is kept from the paginator; the browser still moves the handle. Capture listeners on the
+ * section document run before foliate's own listeners there.
+ */
+export function guardTouchSelection(doc: Document) {
+  const selected = () => { const s = doc.getSelection(); return !!s && s.type === "Range" && !s.isCollapsed; };
+  let guarding = false; // this gesture's moves are kept from the paginator
+  let fromStart = false; // ...and so was its touchstart, so foliate still holds the previous gesture's state
+  doc.addEventListener("touchstart", (e) => { guarding = fromStart = selected(); if (guarding) e.stopPropagation(); }, { capture: true, passive: true });
+  doc.addEventListener("touchmove", (e) => { if (guarding || selected()) { guarding = true; e.stopPropagation(); } }, { capture: true, passive: true });
+  // A selection that appeared mid-gesture (long press) lets touchend through: foliate then snaps back to the
+  // current page. One that existed at touchstart blocks it, or foliate would replay the previous swipe's speed.
+  doc.addEventListener("touchend", (e) => { if (fromStart) e.stopPropagation(); guarding = fromStart = false; }, { capture: true, passive: true });
+  // A long-press selection ends in pointercancel, not pointerup, which left foliate thinking a mouse drag-select
+  // was still going on, so moving a handle near the page edge flipped pages. Close that gesture properly.
+  doc.addEventListener("pointercancel", (e) => { if (e.pointerType !== "mouse") doc.dispatchEvent(new PointerEvent("pointerup", { pointerType: e.pointerType })); });
+}
+

@@ -18,6 +18,21 @@ describe("reflow layout", () => {
     expect(text.indexOf("left line 9")).toBeLessThan(text.indexOf("right line 0"));
   });
 
+  it("keeps a single-column page in top-to-bottom order when body lines are full width", () => {
+    // Wide body lines (> 60% of the page) with a short last line per paragraph.
+    const items: Item[] = [];
+    let y = 560;
+    for (let p = 0; p < 3; p++) {
+      for (let l = 0; l < 4; l++) { items.push(it_(`p${p} line${l}`, 40, y, 340)); y -= 17; }
+      items.push(it_(`p${p} end.`, 40, y, 120)); y -= 34;
+    }
+    const blocks = toBlocks(toLines(items), 420);
+    const text = blocks.map((b) => b.text).join(" | ");
+    expect(text.indexOf("p0 line0")).toBeLessThan(text.indexOf("p0 end."));
+    expect(text.indexOf("p0 end.")).toBeLessThan(text.indexOf("p1 line0"));
+    expect(blocks).toHaveLength(3);
+  });
+
   it("joins hyphenated line breaks and detects headings", () => {
     const items = [it_("Introduction", 50, 720, 120, 16), it_("This is a hyphen-", 50, 700, 170), it_("ated word here.", 50, 688, 150)];
     const blocks = toBlocks(toLines(items), 600);
